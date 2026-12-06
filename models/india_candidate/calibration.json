@@ -1,0 +1,16 @@
+{
+  "method": "split_conformal",
+  "nonconformity_score": "max(q10 - y, y - q90, 0)",
+  "adjustment_inr": 308970,
+  "target_coverage": 0.8,
+  "achieved_holdout_coverage": 0.8456,
+  "calibration_protocol": "quantile models trained on earlier 70% of train split; nonconformity scores on latest 30% of train; evaluated on untouched temporal holdout (last ~20% by posted_month)",
+  "raw_quantile_holdout_coverage": 0.5725,
+  "caveats": [
+    "Adjustment derived from quantile models trained on 70% of the train split; deployed q-models were trained on 100% of clean data, so the constant is an approximation.",
+    "Coverage guarantee holds under exchangeability; temporal drift can degrade it (measured 84.6% on the honest holdout).",
+    "This is a prediction interval for market salary ranges, NOT a confidence interval and NOT a guarantee for any individual."
+  ],
+  "created": "2026-12-06",
+  "phase": "phase-3"
+}

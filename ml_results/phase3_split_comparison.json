@@ -1,0 +1,30 @@
+{
+  "per_model": {
+    "GradientBoosting": {
+      "temporal_mae": 471463.07,
+      "random_mae": 422341.81,
+      "temporal_r2": 0.564,
+      "random_r2": 0.5161,
+      "mae_optimism_pct": -10.4
+    },
+    "HistGradientBoosting": {
+      "temporal_mae": 470343.51,
+      "random_mae": 420066.86,
+      "temporal_r2": 0.5612,
+      "random_r2": 0.523,
+      "mae_optimism_pct": -10.7
+    },
+    "RandomForest": {
+      "temporal_mae": 478240.98,
+      "random_mae": 428828.44,
+      "temporal_r2": 0.5504,
+      "random_r2": 0.4859,
+      "mae_optimism_pct": -10.3
+    }
+  },
+  "detail_files": [
+    "phase3_india_comparison_time.json",
+    "phase3_india_comparison_random.json"
+  ],
+  "note": "temporal = last ~20% by posted_month; random = legacy split. Both use train-only category bucketing (leak fixed)."
+}

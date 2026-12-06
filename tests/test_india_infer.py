@@ -44,8 +44,15 @@ def test_interval_coverage_recorded():
 def india_client(tmp_path, monkeypatch):
     monkeypatch.setenv("ESPS_DB_PATH", str(tmp_path / "i.db"))
     monkeypatch.setenv("ESPS_MODEL_VERSION", "india-salary")
+    monkeypatch.setenv("ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-admin-password-123")
     from app import create_app
-    return create_app(testing=True).test_client()
+    from conftest import AuthClient, login
+    application = create_app(testing=True)
+    application.test_client_class = AuthClient
+    c = application.test_client()
+    assert login(c).status_code == 200
+    return c
 
 
 def test_app_india_model_info(india_client):
@@ -74,8 +81,8 @@ def test_app_india_bulk(india_client):
                           data={"file": (io.BytesIO(csv_data), "t.csv")},
                           content_type="multipart/form-data")
     assert r.status_code == 200
-    jid = r.get_json()["job_id"]
-    d = india_client.get(f"/api/bulk/jobs/{jid}").get_json()
+    tok = r.get_json()["job_token"]
+    d = india_client.get(f"/api/bulk/jobs/{tok}").get_json()
     assert d["results"][0]["Estimated_Salary"] > 0
     assert d["results"][0]["Salary_P10"] <= d["results"][0]["Estimated_Salary"] <= d["results"][0]["Salary_P90"]
 
@@ -83,8 +90,14 @@ def test_app_india_bulk(india_client):
 def test_rollback_to_legacy(tmp_path, monkeypatch):
     monkeypatch.setenv("ESPS_DB_PATH", str(tmp_path / "r.db"))
     monkeypatch.setenv("ESPS_MODEL_VERSION", "legacy")
+    monkeypatch.setenv("ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-admin-password-123")
     from app import create_app
-    c = create_app(testing=True).test_client()
+    from conftest import AuthClient, login
+    application = create_app(testing=True)
+    application.test_client_class = AuthClient
+    c = application.test_client()
+    assert login(c).status_code == 200
     m = c.get("/api/model").get_json()
     assert m["kind"] == "standard" and m["active_version"] == "legacy"
 

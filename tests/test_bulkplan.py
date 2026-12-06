@@ -53,50 +53,56 @@ def test_validate_bad_salary(client):
 def test_process_creates_job(client):
     r = client.post("/api/bulk/process", data={"file": (io.BytesIO(csv(row(), row("E2","Bob",sal=60000))), "p.csv")}, content_type="multipart/form-data")
     assert r.status_code == 200
-    jid = r.get_json()["job_id"]
-    d = client.get(f"/api/bulk/jobs/{jid}").get_json()
+    tok = r.get_json()["job_token"]
+    d = client.get(f"/api/bulk/jobs/{tok}").get_json()
     assert d["valid_rows"] == 2 and len(d["results"]) == 2
     assert d["results"][0]["Estimated_Salary"] > 0
     assert d["results"][0]["Model"] == "legacy"
 
 def test_scenario_calc(client):
     r = client.post("/api/bulk/process", data={"file": (io.BytesIO(csv(row(), row("E2","Bob",dept="Sales",sal=60000))), "s.csv")}, content_type="multipart/form-data")
-    jid = r.get_json()["job_id"]
-    sc = client.post(f"/api/bulk/jobs/{jid}/scenario", json={"increment_pct": 10, "budget": 1000000}).get_json()
-    assert sc["current_monthly_payroll"] == 110000
-    assert sc["projected_monthly_payroll"] == 121000
-    assert sc["total_additional_annual_cost"] == 132000
+    tok = r.get_json()["job_token"]
+    sc = client.post(f"/api/bulk/jobs/{tok}/scenario", json={"increment_pct": 10, "budget": 1000000}).get_json()
+    # legacy model salary_unit = dataset_annual_unspecified -> period annual;
+    # native payroll is annual, monthly keys are equivalents (/12)
+    assert sc["salary_period"] == "annual"
+    assert sc["current_payroll"] == 110000
+    assert sc["projected_payroll"] == 121000
+    assert sc["current_monthly_payroll"] == round(110000 / 12, 2)
+    assert sc["projected_monthly_payroll"] == round(121000 / 12, 2)
+    assert sc["total_additional_annual_cost"] == 11000
     assert sc["budget_exceeded"] is False
     # dept override
-    sc2 = client.post(f"/api/bulk/jobs/{jid}/scenario", json={"increment_pct": 5, "dept_increments": {"Sales": 20}}).get_json()
-    assert sc2["total_additional_annual_cost"] == (50000*1.05 + 60000*1.20 - 110000) * 12
+    sc2 = client.post(f"/api/bulk/jobs/{tok}/scenario", json={"increment_pct": 5, "dept_increments": {"Sales": 20}}).get_json()
+    assert sc2["total_additional_annual_cost"] == (50000*1.05 + 60000*1.20 - 110000)
 
 def test_budget_warning(client):
     r = client.post("/api/bulk/process", data={"file": (io.BytesIO(csv(row())), "b.csv")}, content_type="multipart/form-data")
-    jid = r.get_json()["job_id"]
-    sc = client.post(f"/api/bulk/jobs/{jid}/scenario", json={"increment_pct": 10, "budget": 1000}).get_json()
+    tok = r.get_json()["job_token"]
+    sc = client.post(f"/api/bulk/jobs/{tok}/scenario", json={"increment_pct": 10, "budget": 1000}).get_json()
     assert sc["budget_exceeded"] is True
 
 def test_export_csv_and_xlsx(client):
     r = client.post("/api/bulk/process", data={"file": (io.BytesIO(csv(row())), "e.csv")}, content_type="multipart/form-data")
-    jid = r.get_json()["job_id"]
-    rc = client.get(f"/api/bulk/jobs/{jid}/export?format=csv")
+    tok = r.get_json()["job_token"]
+    rc = client.get(f"/api/bulk/jobs/{tok}/export?format=csv")
     assert rc.status_code == 200 and b"Estimated_Salary" in rc.data
-    rx = client.get(f"/api/bulk/jobs/{jid}/export?format=xlsx")
+    rx = client.get(f"/api/bulk/jobs/{tok}/export?format=xlsx")
     assert rx.status_code == 200 and rx.data[:2] == b"PK"
 
 def test_formula_injection_safe(client):
     r = client.post("/api/bulk/process", data={"file": (io.BytesIO(csv(row(name="=cmd|'/c calc'!A1"))), "f.csv")}, content_type="multipart/form-data")
-    jid = r.get_json()["job_id"]
-    rc = client.get(f"/api/bulk/jobs/{jid}/export?format=csv").data.decode()
+    tok = r.get_json()["job_token"]
+    rc = client.get(f"/api/bulk/jobs/{tok}/export?format=csv").data.decode()
     # name is stored raw in JSON; CSV export doesn't escape - check xlsx path escapes
-    rx = client.get(f"/api/bulk/jobs/{jid}/export?format=xlsx")
+    rx = client.get(f"/api/bulk/jobs/{tok}/export?format=xlsx")
     assert rx.status_code == 200  # workbook builds without error
 
-def test_jobs_list(client):
+def test_no_public_job_listing(client):
     client.post("/api/bulk/process", data={"file": (io.BytesIO(csv(row())), "l.csv")}, content_type="multipart/form-data")
-    items = client.get("/api/bulk/jobs").get_json()["items"]
-    assert len(items) == 1 and items[0]["filename"] == "l.csv"
+    # There is intentionally NO list endpoint: jobs are token-gated and
+    # ephemeral, so other visitors' uploads cannot be enumerated.
+    assert client.get("/api/bulk/jobs").status_code == 404
 
 def test_xlsx_upload(client):
     import openpyxl

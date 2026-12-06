@@ -24,7 +24,8 @@
         .card{background:var(--surface);border:1px solid var(--border);border-radius:14px}
         .card-hover{transition:border-color .15s ease}
         .card-hover:hover{border-color:#2e3a4a}
-        .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--dim);font-size:13.5px;font-weight:500;cursor:pointer;transition:all .15s ease;border:1px solid transparent}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:9px;color:var(--dim);font-size:13.5px;font-weight:500;cursor:pointer;transition:all .15s ease;border:1px solid transparent;background:none;font-family:inherit;text-align:left;width:100%}
+        .nav-item:disabled{opacity:.5;cursor:not-allowed}
         .nav-item:hover{color:var(--text);background:var(--surface-2)}
         .nav-item.active{color:var(--text);background:var(--surface-2);border-color:var(--border)}
         .nav-item.active .nav-ico{color:var(--accent)}
@@ -66,7 +67,7 @@
         .mono{font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:12px}
         .risk-bar{height:6px;border-radius:4px;background:var(--border);overflow:hidden}
         .risk-bar>div{height:100%;border-radius:4px;transition:width .4s ease}
-        .stepper{display:flex;gap:0;margin-bottom:24px}
+        .stepper{display:flex;gap:0;margin-bottom:24px;padding:0;list-style:none}
         .step{flex:1;text-align:center;position:relative;padding-top:26px;font-size:11.5px;font-weight:600;color:var(--faint)}
         .step::before{content:"";position:absolute;top:8px;left:50%;transform:translateX(-50%);width:14px;height:14px;border-radius:50%;background:var(--border);border:2px solid var(--surface)}
         .step::after{content:"";position:absolute;top:14px;left:calc(-50% + 14px);width:calc(100% - 28px);height:2px;background:var(--border)}
@@ -78,11 +79,16 @@
         .step.active::before{background:var(--accent);box-shadow:0 0 0 4px rgba(91,140,255,.15)}
         .dropzone{border:2px dashed var(--border);border-radius:14px;padding:40px 24px;text-align:center;cursor:pointer;transition:border-color .15s ease,background .15s ease}
         .dropzone:hover,.dropzone.drag{border-color:var(--accent);background:rgba(91,140,255,.05)}
-        @media (max-width:768px){
+        @media (max-width:767.98px){
             .sidebar{position:static;width:100%!important;height:auto!important}
             .nav-scroll{display:flex;overflow-x:auto;gap:4px;padding-bottom:4px}
-            .nav-item{white-space:nowrap}
+            .nav-item{white-space:nowrap;width:auto}
         }
+        .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+        .seg-toggle{display:inline-flex;border:1px solid var(--border);border-radius:9px;overflow:hidden}
+        .seg-toggle button{background:transparent;color:var(--dim);border:none;padding:6px 12px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit}
+        .seg-toggle button.active{background:var(--surface-2);color:var(--text)}
+        .seg-toggle button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     </style>
 </head>
 <body>
@@ -99,12 +105,12 @@
                 <p class="text-[10px] truncate" style="color:var(--dim);">Employee Salary Prediction System</p>
             </div>
         </div>
-        <nav class="nav-scroll md:flex-col flex gap-1 flex-1">
-            <div data-tab="dashboard" class="nav-item active"><span class="nav-ico">◈</span>Dashboard</div>
-            <div data-tab="predict" class="nav-item"><span class="nav-ico">◎</span>Individual Prediction</div>
-            <div data-tab="bulk" class="nav-item"><span class="nav-ico">▦</span>Bulk Salary Planning</div>
-            <div data-tab="history" class="nav-item"><span class="nav-ico">≡</span>Prediction History</div>
-            <div data-tab="model" class="nav-item"><span class="nav-ico">◈</span>Model Information</div>
+        <nav class="nav-scroll md:flex-col flex gap-1 flex-1" aria-label="Main">
+            <button type="button" data-tab="dashboard" class="nav-item active" aria-current="page"><span class="nav-ico" aria-hidden="true">◈</span>Dashboard</button>
+            <button type="button" data-tab="predict" class="nav-item"><span class="nav-ico" aria-hidden="true">◎</span>Individual Prediction</button>
+            <button type="button" data-tab="bulk" class="nav-item"><span class="nav-ico" aria-hidden="true">▦</span>Bulk Salary Planning</button>
+            <button type="button" data-tab="history" class="nav-item"><span class="nav-ico" aria-hidden="true">≡</span>Prediction History</button>
+            <button type="button" data-tab="model" class="nav-item"><span class="nav-ico" aria-hidden="true">◈</span>Model Information</button>
         </nav>
         <div class="mt-auto pt-3 border-t" style="border-color:var(--border);">
             <div class="flex items-center justify-between px-2 py-1.5">
@@ -115,6 +121,9 @@
                 <span id="modelBadge" class="text-[10px] font-bold mono" style="color:var(--accent);"></span>
             </div>
             <p id="modelCaveat" class="text-[9px] px-2 mt-1 leading-tight" style="color:#5a6472;"></p>
+            <div class="flex items-center justify-between px-2 mt-2">
+                <span class="text-[10px] font-bold" style="color:var(--dim);">PUBLIC · NO SIGN-IN</span>
+            </div>
         </div>
     </aside>
 
@@ -174,7 +183,7 @@
                         <div class="card card-hover p-5">
                             <p class="stat-label">Individual Predictions</p>
                             <p id="dPredictions" class="stat-num mt-2">—</p>
-                            <p class="text-[11px] mt-1" style="color:var(--dim);">stored in history</p>
+                            <p class="text-[11px] mt-1" style="color:var(--dim);">saved in this browser</p>
                         </div>
                     </div>
                     <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
@@ -214,8 +223,8 @@
                                 </div>
                                 <div><label class="field-label" for="Gender">Gender</label><select class="input" id="Gender"></select></div>
                                 <div>
-                                    <label class="field-label">Recent promotion?</label>
-                                    <div class="flex gap-2 mt-1">
+                                    <span class="field-label" id="promoLabel">Recent promotion?</span>
+                                    <div class="flex gap-2 mt-1" role="group" aria-labelledby="promoLabel">
                                         <label class="flex-1 cursor-pointer"><input type="radio" name="Promotion" value="No" checked class="peer sr-only"><span class="block text-center text-sm py-2 rounded-lg border peer-checked:border-[var(--accent)] peer-checked:bg-[rgba(91,140,255,.12)] peer-checked:text-white" style="border-color:var(--border);color:var(--dim);">No</span></label>
                                         <label class="flex-1 cursor-pointer"><input type="radio" name="Promotion" value="Yes" class="peer sr-only"><span class="block text-center text-sm py-2 rounded-lg border peer-checked:border-[var(--accent)] peer-checked:bg-[rgba(91,140,255,.12)] peer-checked:text-white" style="border-color:var(--border);color:var(--dim);">Yes</span></label>
                                     </div>
@@ -234,10 +243,12 @@
                                 <p class="text-[11px] mt-2" style="color:var(--faint);">Only job titles observed in the India market sample (≥5 postings) are supported.</p>
                             </div>
                             <div>
-                                <label class="field-label flex justify-between"><span>Satisfaction score</span><span id="satValue" class="mono" style="color:var(--accent);">0.70</span></label>
-                                <input type="range" id="Satisfaction" min="0" max="1" step="0.05" value="0.7">
+                                <label class="field-label flex justify-between" for="Satisfaction"><span>Satisfaction score</span><span id="satValue" class="mono" style="color:var(--accent);">0.70</span></label>
+                                <input type="range" id="Satisfaction" min="0" max="1" step="0.05" value="0.7" aria-describedby="satHint">
+                                <span id="satHint" class="sr-only">Satisfaction score from 0 to 1, current value shown beside the label.</span>
                             </div>
-                            <p id="predictError" class="hidden text-sm font-semibold" style="color:var(--red);"></p>
+                            <p id="predictError" class="hidden text-sm font-semibold" style="color:var(--red);" role="alert"></p>
+                            <p id="resultAnnounce" class="sr-only" role="status" aria-live="polite"></p>
                             <button type="submit" id="btnPredict" class="btn btn-primary w-full !py-2.5"><span id="btnPredictLabel">Run prediction</span></button>
                         </form>
                     </div>
@@ -250,15 +261,16 @@
                         <div id="resultCard" class="card p-6 hidden">
                             <div class="flex items-start justify-between mb-5">
                                 <div>
-                                    <p class="stat-label">Estimated monthly salary</p>
-                                    <p id="salText" class="text-3xl font-extrabold mt-1" style="color:var(--accent);">—</p>
+                                    <p class="stat-label" id="salPeriodLabel">Estimated salary</p>
+                                    <p id="salText" class="text-3xl font-extrabold mt-1 break-words" style="color:var(--accent);">—</p>
                                     <p id="salUnit" class="text-[11px] mt-0.5" style="color:var(--dim);">benchmark estimate</p>
+                                    <p id="salEquivalent" class="text-[11px] mt-0.5 hidden" style="color:var(--faint);"></p>
                                 </div>
                                 <span id="riskBadge" class="badge badge-gray">—</span>
                             </div>
                             <p id="salRangeLine" class="text-xs font-semibold mb-3 hidden" style="color:var(--dim);"></p>
                             <p id="resultProvenance" class="text-[11px] mb-3 hidden" style="color:var(--faint);"></p>
-                            <p class="text-[11px] mb-3 font-semibold" style="color:var(--dim);">This is a <strong>benchmark estimate</strong> of typical salary for the given profile — not a prediction of a future raise.</p>
+                            <p class="text-[11px] mb-3 font-semibold" style="color:var(--dim);">This is a <strong>benchmark estimate</strong> based on historical salary observations — it can differ substantially from an actual offer or raise.</p>
                             <div id="riskBlock" class="mb-4">
                                 <div class="flex justify-between text-xs mb-1.5"><span style="color:var(--dim);">Attrition risk (supporting)</span><span id="riskText" class="font-bold">—</span></div>
                                 <div class="risk-bar"><div id="riskBarFill" style="width:0%;"></div></div>
@@ -286,13 +298,14 @@
                     <p class="text-sm mt-0.5" style="color:var(--dim);">Upload an employee spreadsheet → validate → estimate benchmarks → plan increments → export.</p>
                 </div>
 
-                <div class="stepper" id="bulkStepper">
-                    <div class="step active" data-step="1">1 · Upload</div>
-                    <div class="step" data-step="2">2 · Validate</div>
-                    <div class="step" data-step="3">3 · Results</div>
-                    <div class="step" data-step="4">4 · Scenario</div>
-                    <div class="step" data-step="5">5 · Export</div>
-                </div>
+                <ol class="stepper" id="bulkStepper">
+                    <li class="step active" data-step="1">1 · Upload</li>
+                    <li class="step" data-step="2">2 · Validate</li>
+                    <li class="step" data-step="3">3 · Results</li>
+                    <li class="step" data-step="4">4 · Scenario</li>
+                    <li class="step" data-step="5">5 · Export</li>
+                </ol>
+                <p id="bulkError" class="hidden text-sm font-semibold mb-4" style="color:var(--red);" role="alert"></p>
 
                 <!-- Step 1: template + upload -->
                 <div id="bulkStep1" class="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -307,13 +320,13 @@
                     </div>
                     <div class="card p-6">
                         <h4 class="font-bold text-sm mb-4">Upload employee sheet</h4>
-                        <div id="dropzone" class="dropzone">
-                            <div class="text-3xl mb-2" style="opacity:.4;">⇪</div>
+                        <div id="dropzone" class="dropzone" role="button" tabindex="0" aria-label="Upload employee spreadsheet. Activate to browse for a CSV or Excel file.">
+                            <div class="text-3xl mb-2" style="opacity:.4;" aria-hidden="true">⇪</div>
                             <p class="font-semibold text-sm">Drop CSV or Excel file here</p>
-                            <p class="text-xs mt-1" style="color:var(--dim);">or click to browse · max 5 MB · up to 5,000 rows</p>
-                            <input type="file" id="bulkFile" accept=".csv,.xlsx" class="hidden">
+                            <p class="text-xs mt-1" style="color:var(--dim);">or click / press Enter to browse · max 5 MB · up to 5,000 rows</p>
+                            <input type="file" id="bulkFile" accept=".csv,.xlsx" class="hidden" aria-label="Employee spreadsheet file">
                         </div>
-                        <p id="bulkFileName" class="text-xs mt-3 mono hidden" style="color:var(--dim);"></p>
+                        <p id="bulkFileName" class="text-xs mt-3 mono hidden" style="color:var(--dim);" aria-live="polite"></p>
                     </div>
                 </div>
 
@@ -355,10 +368,10 @@
                         <div class="overflow-x-auto max-h-[420px] overflow-y-auto">
                             <table class="table-base" id="bulkResultsTable">
                                 <thead><tr>
-                                    <th data-sort="EmpID">EmpID</th><th data-sort="Employee">Employee</th>
-                                    <th data-sort="Department">Department</th><th data-sort="Job_Title">Job Title</th>
-                                    <th data-sort="Current_Salary">Current</th><th data-sort="Estimated_Salary">Benchmark</th>
-                                    <th data-sort="Salary_Delta">Δ vs current</th><th>Status</th>
+                                    <th scope="col" data-sort="EmpID" tabindex="0">EmpID</th><th scope="col" data-sort="Employee" tabindex="0">Employee</th>
+                                    <th scope="col" data-sort="Department" tabindex="0">Department</th><th scope="col" data-sort="Job_Title" tabindex="0">Job Title</th>
+                                    <th scope="col" data-sort="Current_Salary" id="bulkThCurrent" tabindex="0">Current</th><th scope="col" data-sort="Estimated_Salary" id="bulkThBenchmark" tabindex="0">Benchmark</th>
+                                    <th scope="col" data-sort="Salary_Delta" id="bulkThDelta" tabindex="0">Δ vs current</th><th scope="col">Status</th>
                                 </tr></thead>
                                 <tbody id="bulkResultsBody"></tbody>
                             </table>
@@ -388,15 +401,15 @@
                         <p class="text-xs mb-5" style="color:var(--dim);">HR-configured arithmetic on current salaries — <strong>not</strong> an ML prediction of deserved raises.</p>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <div>
-                                <label class="field-label" for="incPct">Annual increment %</label>
-                                <input class="input" type="number" id="incPct" value="10" step="0.5" min="0">
+                                <label class="field-label" for="incPct">Increment % (negative = decrease)</label>
+                                <input class="input" type="number" id="incPct" value="10" step="0.5" min="-100" max="1000">
                             </div>
                             <div>
                                 <label class="field-label" for="incBudget">Budget cap (annual cost)</label>
                                 <input class="input" type="number" id="incBudget" placeholder="optional" min="0">
                             </div>
                             <div>
-                                <label class="field-label" for="incCap">Salary cap (monthly)</label>
+                                <label class="field-label" for="incCap">Salary cap (native period)</label>
                                 <input class="input" type="number" id="incCap" placeholder="optional" min="0">
                             </div>
                         </div>
@@ -408,12 +421,18 @@
                         <button id="btnCalcScenario" class="btn btn-primary mt-5">Calculate scenario</button>
                     </div>
                     <div id="scenarioResults" class="hidden space-y-5">
-                        <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
-                            <div class="card p-5"><p class="stat-label">Current monthly payroll</p><p id="sCurM" class="stat-num mt-1">—</p></div>
-                            <div class="card p-5"><p class="stat-label">Projected monthly payroll</p><p id="sProjM" class="stat-num mt-1" style="color:var(--accent);">—</p></div>
-                            <div class="card p-5"><p class="stat-label">Additional annual cost</p><p id="sAnnual" class="stat-num mt-1" style="color:var(--amber);">—</p></div>
-                            <div class="card p-5"><p class="stat-label">Current annual payroll</p><p id="sCurA" class="stat-num mt-1">—</p></div>
-                            <div class="card p-5"><p class="stat-label">Projected annual payroll</p><p id="sProjA" class="stat-num mt-1">—</p></div>
+                        <div class="flex flex-wrap items-center justify-between gap-3">
+                            <p id="scenarioPeriodNote" class="text-xs" style="color:var(--dim);"></p>
+                            <div class="seg-toggle" role="group" aria-label="Payroll display period">
+                                <button type="button" class="active" data-scenview="native">Native period</button>
+                                <button type="button" data-scenview="monthly">Monthly</button>
+                                <button type="button" data-scenview="annual">Annual</button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <div class="card p-5"><p class="stat-label" id="sCurLabel">Current payroll</p><p id="sCurM" class="stat-num mt-1 break-words">—</p></div>
+                            <div class="card p-5"><p class="stat-label" id="sProjLabel">Projected payroll</p><p id="sProjM" class="stat-num mt-1 break-words" style="color:var(--accent);">—</p></div>
+                            <div class="card p-5"><p class="stat-label">Additional annual cost</p><p id="sAnnual" class="stat-num mt-1 break-words" style="color:var(--amber);">—</p></div>
                             <div class="card p-5"><p class="stat-label">Avg increment</p><p id="sAvgInc" class="stat-num mt-1">—</p></div>
                         </div>
                         <div id="budgetWarn" class="hidden card p-4" style="border-color:rgba(251,191,36,.4);background:rgba(251,191,36,.06);">
@@ -421,11 +440,11 @@
                         </div>
                         <div class="card p-5">
                             <h4 class="font-bold text-sm mb-3">Department impact</h4>
-                            <div class="overflow-x-auto"><table class="table-base"><thead><tr><th>Department</th><th>Employees</th><th>Current monthly</th><th>Projected monthly</th><th>Monthly Δ</th></tr></thead><tbody id="sDeptBody"></tbody></table></div>
+                            <div class="overflow-x-auto"><table class="table-base"><thead><tr><th scope="col">Department</th><th scope="col">Employees</th><th scope="col" id="sDeptCurH">Current</th><th scope="col" id="sDeptProjH">Projected</th><th scope="col" id="sDeptDeltaH">Δ</th></tr></thead><tbody id="sDeptBody"></tbody></table></div>
                         </div>
                         <div id="sRowsWrap" class="card p-5">
                             <h4 class="font-bold text-sm mb-3">Revised salaries</h4>
-                            <div class="overflow-x-auto max-h-72 overflow-y-auto"><table class="table-base"><thead><tr><th>EmpID</th><th>Employee</th><th>Department</th><th>Current</th><th>Increment</th><th>Revised</th><th>Monthly Δ</th><th>Annual Δ</th></tr></thead><tbody id="sRowsBody"></tbody></table></div>
+                            <div class="overflow-x-auto max-h-72 overflow-y-auto"><table class="table-base"><thead><tr><th scope="col">EmpID</th><th scope="col">Employee</th><th scope="col">Department</th><th scope="col" id="sRowCurH">Current</th><th scope="col">Increment</th><th scope="col" id="sRowRevH">Revised</th><th scope="col" id="sRowDeltaH">Δ</th></tr></thead><tbody id="sRowsBody"></tbody></table></div>
                         </div>
                     </div>
                     <div class="flex gap-3">
@@ -453,11 +472,13 @@
             <section id="history" class="tab-content space-y-5">
                 <div>
                     <h3 class="font-bold text-lg">Prediction History</h3>
-                    <p class="text-sm" style="color:var(--dim);">Individual predictions and bulk planning jobs stored locally.</p>
+                    <p class="text-sm" style="color:var(--dim);">Stored privately in <strong>this browser</strong> (IndexedDB) — never sent to or shared by the server. Clearing your browser data deletes it permanently.</p>
+                    <p id="historyStorageNote" class="hidden text-xs font-semibold mt-2" style="color:var(--amber);" role="note">Browser storage is unavailable — history will only persist until this tab is closed.</p>
                 </div>
                 <div class="card p-5">
-                    <h4 class="font-bold text-sm mb-3">Bulk planning jobs</h4>
-                    <div class="overflow-x-auto"><table class="table-base"><thead><tr><th>Job</th><th>File</th><th>Date</th><th>Rows</th><th>Valid</th><th>Invalid</th><th>Model</th><th></th></tr></thead><tbody id="jobsBody"></tbody></table></div>
+                    <h4 class="font-bold text-sm mb-3">Bulk planning summaries</h4>
+                    <p class="text-[11px] mb-3" style="color:var(--faint);">Per-employee bulk results are processed in an isolated temporary context and expire automatically — only these aggregate summaries are kept, and only on this device.</p>
+                    <div class="overflow-x-auto"><table class="table-base"><thead><tr><th scope="col">File</th><th scope="col">Date</th><th scope="col">Rows</th><th scope="col">Valid</th><th scope="col">Invalid</th><th scope="col">Model</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody id="jobsBody"></tbody></table></div>
                     <div id="jobsEmpty" class="empty-state hidden"><div class="ico">▦</div><p class="font-semibold text-sm">No bulk jobs yet</p></div>
                 </div>
                 <div class="card overflow-hidden">
@@ -470,7 +491,7 @@
                     </div>
                     <div class="overflow-x-auto">
                         <table class="table-base">
-                            <thead><tr><th>Employee</th><th>Est. Salary</th><th>Risk</th><th>Type</th><th>Date</th><th></th></tr></thead>
+                            <thead><tr><th scope="col">Employee</th><th scope="col">Est. Salary</th><th scope="col">Risk</th><th scope="col">Type</th><th scope="col">Date</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                             <tbody id="historyBody"></tbody>
                         </table>
                     </div>
@@ -496,6 +517,9 @@
                             <div class="flex justify-between"><span style="color:var(--dim);">Version</span><span id="miVersion" class="font-semibold mono">—</span></div>
                             <div class="flex justify-between"><span style="color:var(--dim);">Training dataset</span><span id="miDataset" class="font-semibold">—</span></div>
                             <div class="flex justify-between"><span style="color:var(--dim);">Salary unit</span><span id="miUnit" class="font-semibold">—</span></div>
+                            <div class="flex justify-between"><span style="color:var(--dim);">Salary period</span><span id="miPeriod" class="font-semibold">—</span></div>
+                            <div class="flex justify-between"><span style="color:var(--dim);">Trained</span><span id="miTrained" class="font-semibold mono text-xs">—</span></div>
+                            <div class="flex justify-between"><span style="color:var(--dim);">Dataset fingerprint</span><span id="miFingerprint" class="font-semibold mono text-xs break-all text-right">—</span></div>
                             <div class="flex justify-between"><span style="color:var(--dim);">Features</span><span id="miFeatures" class="font-semibold mono text-xs">—</span></div>
                         </div>
                         <div class="mt-5 pt-4 border-t" style="border-color:var(--border);">
@@ -513,8 +537,16 @@
                     </div>
                     <div class="card p-6 xl:col-span-2">
                         <h4 class="font-bold text-sm mb-2">Evaluation metrics (held-out test)</h4>
-                        <p class="text-[11px] mb-4" style="color:var(--dim);">Measured on the dataset's own test split — fictional sample data, not real-company accuracy.</p>
+                        <p class="text-[11px] mb-4" style="color:var(--dim);">Measured on the dataset's own held-out split — estimates of model error, not real-company accuracy. Salary errors tend to be larger for very high and very low salaries (regression toward the mean).</p>
                         <div id="miMetrics" class="grid grid-cols-2 md:grid-cols-4 gap-4"></div>
+                    </div>
+                    <div class="card p-6 xl:col-span-2" id="miIntervalCard">
+                        <h4 class="font-bold text-sm mb-2">Prediction interval methodology</h4>
+                        <div id="miInterval" class="text-xs space-y-1" style="color:var(--dim);"></div>
+                    </div>
+                    <div class="card p-6 xl:col-span-2">
+                        <h4 class="font-bold text-sm mb-2">Limitations</h4>
+                        <ul id="miLimits" class="text-[11px] space-y-1" style="color:var(--dim);"></ul>
                     </div>
                 </div>
             </section>
@@ -523,6 +555,7 @@
     </div>
 </div>
 
+<script src="/static/history.js"></script>
 <script src="/static/script.js"></script>
 </body>
 </html>

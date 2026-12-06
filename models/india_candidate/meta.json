@@ -20,16 +20,20 @@
     0.9
   ],
   "dataset": "india_salary_benchmarks_2026_sample.csv (Fliar job postings, annual INR)",
+  "dataset_fingerprint": "7c41cdb2acb3f559d17fa3bc21029223c2e40aff5b70f8391cc10960a9e6e0f8",
+  "taxonomy_fingerprint": "6bb057f377d4f4b4800af19ee289277c6dffcb0c4b1fc1aeb2b22d4d911c1801",
   "evaluation": {
-    "salary_test_mae": 418876.7,
-    "salary_test_rmse": 715632.34,
-    "salary_test_r2": 0.5219,
-    "salary_test_medae": 208263.7,
-    "model": "GradientBoosting"
+    "salary_test_mae": 471463.07,
+    "salary_test_rmse": 826891.44,
+    "salary_test_r2": 0.564,
+    "salary_test_medae": 202451.24,
+    "model": "GradientBoosting",
+    "split": "chronological holdout: train = earliest ~80% by posted_month, test = latest ~20%",
+    "note": "Phase 3 temporal-split re-evaluation (ml_results/phase3_india_comparison_time.json); supersedes earlier random-split metrics (mae 418876.7, r2 0.5219) which were ~10% optimistic."
   },
   "caveats": [
     "India job-market sample; annual INR benchmark, not a guaranteed offer",
     "Only titles with >=5 training observations supported",
-    "p10-p90 quantile range is not a confidence interval"
+    "p10-p90 range is split-conformal calibrated (target ~80% coverage, measured 84.6% on temporal holdout); not a confidence interval"
   ]
 }

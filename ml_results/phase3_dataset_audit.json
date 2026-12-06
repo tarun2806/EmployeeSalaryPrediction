@@ -1,0 +1,90 @@
+{
+  "synthetic_attrition": {
+    "file": "data/employee_attrition_data.csv",
+    "fingerprint_sha256": "2f3e4f51357686c4ecc7ad795db40530779ad776edee14a5491effcf72536153",
+    "rows": 1000,
+    "columns": 11,
+    "duplicate_rows": 0,
+    "missing_cells": 0,
+    "salary_target": {
+      "column": "Salary",
+      "min": 30099.0,
+      "median": 64525.0,
+      "mean": 64624.98,
+      "max": 99991.0,
+      "unit_status": "AMBIGUOUS \u2014 synthetic demo data; currency and period not documented by the source. App labels it 'annual_unspecified_currency' (see legacy_meta)."
+    },
+    "attrition_balance": {
+      "0": 505,
+      "1": 495
+    },
+    "n_job_titles": 5,
+    "n_departments": 5,
+    "provenance": "Synthetic demonstration dataset (no external source). data/raw/ copy is byte-identical (same md5)."
+  },
+  "ibm_hr": {
+    "file": "data/ibm_hr_attrition.csv",
+    "fingerprint_sha256": "e9f55fbf0a5c058306225d131311e135379d82ad0c94c33738ec75b9a179db9c",
+    "rows": 1470,
+    "columns": 35,
+    "duplicate_rows": 0,
+    "missing_cells": 0,
+    "salary_target": {
+      "column": "MonthlyIncome",
+      "min": 1009.0,
+      "median": 4919.0,
+      "mean": 6502.93,
+      "max": 19999.0,
+      "unit_status": "Monthly, dataset currency (USD per IBM dataset documentation; app labels 'monthly_income_dataset_currency')."
+    },
+    "has_timestamps": false,
+    "employee_id": false,
+    "provenance": "IBM Watson Analytics sample data \u2014 fictional, created by IBM data scientists for a demo; publicly mirrored."
+  },
+  "india_salary": {
+    "file": "data/raw/india_salary_benchmarks_2026_sample.csv",
+    "fingerprint_sha256": "7c41cdb2acb3f559d17fa3bc21029223c2e40aff5b70f8391cc10960a9e6e0f8",
+    "rows_raw": 12958,
+    "rows_clean": 11172,
+    "rows_rejected": 1786,
+    "reject_reasons": {
+      "missing experience_band": 880,
+      "missing city": 309,
+      "salary_min >= salary_max": 266,
+      "missing salary_min/max": 245,
+      "salary above cap 8000000 (implausible for annual INR)": 57,
+      "salary below floor 50000": 29
+    },
+    "duplicate_postings_removed": 0,
+    "salary_target": {
+      "column": "salary_mid_inr",
+      "min": 51000.0,
+      "median": 600750.0,
+      "mean": 983071.0,
+      "max": 8000000.0,
+      "unit_status": "ANNUAL INR (explicit *_inr columns; verified range 50k-8M after cleaning)."
+    },
+    "temporal": {
+      "has_posted_month": true,
+      "range": [
+        "2024-01-01",
+        "2026-06-01"
+      ],
+      "n_months": 30,
+      "skew_note": "postings concentrated in 2026-05/06 (3476 rows)"
+    },
+    "n_supported_titles": 171,
+    "provenance": "Fliar job-posting salary sample (India). Real market observations; sample, not a census. Salary figures are posted ranges, not actual offers/earnings."
+  },
+  "workforce_synthetic_50k": {
+    "rows": 50000,
+    "used_by_deployed_models": false,
+    "note": "Generated calibration dataset (seed 42); referenced only by tests. Not a model artifact input."
+  },
+  "salary_data_csv": {
+    "file": "Salary_Data.csv",
+    "rows": 30,
+    "used_by_deployed_models": false,
+    "note": "Orphan 30-row file at repo root; no code references it."
+  }
+}

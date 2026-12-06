@@ -1,0 +1,741 @@
+{
+  "dataset": "india_salary_benchmarks_2026_sample.csv",
+  "target": "salary_mid_inr (annual INR)",
+  "split": "80/20 random, seed 42 (legacy; leaks temporal ordering)",
+  "split_strategy": "random",
+  "train_months": null,
+  "test_months": null,
+  "bucket_fit": "train_only (city/industry top-N recomputed on train split)",
+  "n_train": 8937,
+  "n_test": 2235,
+  "features": [
+    "job_family",
+    "seniority",
+    "exp_mid_years",
+    "city_bucket",
+    "industry_bucket",
+    "posted_year"
+  ],
+  "categorical": [
+    "job_family",
+    "seniority",
+    "city_bucket",
+    "industry_bucket",
+    "posted_year"
+  ],
+  "best_model": "GradientBoosting",
+  "results": {
+    "median_global": {
+      "cv_mae": null,
+      "holdout": {
+        "mae": 636763.0,
+        "rmse": 1113757.5,
+        "r2": -0.1581,
+        "medae": 300000.0,
+        "mean_abs_pct_err": 0.7581
+      },
+      "note": "non-ML baseline"
+    },
+    "median_family": {
+      "cv_mae": null,
+      "holdout": {
+        "mae": 611935.7,
+        "rmse": 1082567.02,
+        "r2": -0.0942,
+        "medae": 300000.0,
+        "mean_abs_pct_err": 0.7187
+      },
+      "note": "non-ML baseline"
+    },
+    "Ridge": {
+      "cv_mae": 543735.36,
+      "holdout": {
+        "mae": 556264.27,
+        "rmse": 846690.51,
+        "r2": 0.3307,
+        "medae": 371348.69,
+        "mean_abs_pct_err": 0.8973
+      },
+      "by_family": {
+        "admin": {
+          "n": 58,
+          "mae": 399304.0
+        },
+        "customer-service": {
+          "n": 69,
+          "mae": 261250.0
+        },
+        "data": {
+          "n": 94,
+          "mae": 716461.0
+        },
+        "design": {
+          "n": 92,
+          "mae": 574832.0
+        },
+        "finance": {
+          "n": 102,
+          "mae": 655435.0
+        },
+        "hr": {
+          "n": 77,
+          "mae": 404842.0
+        },
+        "manufacturing": {
+          "n": 73,
+          "mae": 424732.0
+        },
+        "marketing": {
+          "n": 93,
+          "mae": 502385.0
+        },
+        "other": {
+          "n": 326,
+          "mae": 698224.0
+        },
+        "sales": {
+          "n": 328,
+          "mae": 460903.0
+        },
+        "software-eng": {
+          "n": 617,
+          "mae": 559072.0
+        }
+      },
+      "by_city": {
+        "Ahmedabad": {
+          "n": 101,
+          "mae": 387336.0
+        },
+        "Bengaluru": {
+          "n": 549,
+          "mae": 691399.0
+        },
+        "Chennai": {
+          "n": 135,
+          "mae": 442343.0
+        },
+        "Gurugram": {
+          "n": 153,
+          "mae": 603420.0
+        },
+        "Hyderabad": {
+          "n": 271,
+          "mae": 570302.0
+        },
+        "Mumbai": {
+          "n": 241,
+          "mae": 585032.0
+        },
+        "Pune": {
+          "n": 174,
+          "mae": 511770.0
+        }
+      },
+      "by_exp_band": {
+        "0-1 yrs": {
+          "n": 564,
+          "mae": 284675.0
+        },
+        "11-15 yrs": {
+          "n": 71,
+          "mae": 1335949.0
+        },
+        "2-3 yrs": {
+          "n": 631,
+          "mae": 384307.0
+        },
+        "4-6 yrs": {
+          "n": 615,
+          "mae": 648230.0
+        },
+        "7-10 yrs": {
+          "n": 342,
+          "mae": 948682.0
+        }
+      },
+      "by_seniority": {
+        "director": {
+          "n": 68,
+          "mae": 1318685.0
+        },
+        "entry": {
+          "n": 420,
+          "mae": 267409.0
+        },
+        "intern": {
+          "n": 101,
+          "mae": 390167.0
+        },
+        "lead": {
+          "n": 213,
+          "mae": 898496.0
+        },
+        "manager": {
+          "n": 315,
+          "mae": 611821.0
+        },
+        "mid": {
+          "n": 659,
+          "mae": 472394.0
+        },
+        "senior": {
+          "n": 435,
+          "mae": 636803.0
+        }
+      }
+    },
+    "RandomForest": {
+      "cv_mae": 410952.31,
+      "holdout": {
+        "mae": 428828.44,
+        "rmse": 742074.12,
+        "r2": 0.4859,
+        "medae": 219079.23,
+        "mean_abs_pct_err": 0.6339
+      },
+      "by_family": {
+        "admin": {
+          "n": 58,
+          "mae": 310359.0
+        },
+        "customer-service": {
+          "n": 69,
+          "mae": 159781.0
+        },
+        "data": {
+          "n": 94,
+          "mae": 546999.0
+        },
+        "design": {
+          "n": 92,
+          "mae": 364665.0
+        },
+        "finance": {
+          "n": 102,
+          "mae": 511668.0
+        },
+        "hr": {
+          "n": 77,
+          "mae": 327686.0
+        },
+        "manufacturing": {
+          "n": 73,
+          "mae": 317756.0
+        },
+        "marketing": {
+          "n": 93,
+          "mae": 300224.0
+        },
+        "other": {
+          "n": 326,
+          "mae": 588457.0
+        },
+        "sales": {
+          "n": 328,
+          "mae": 331649.0
+        },
+        "software-eng": {
+          "n": 617,
+          "mae": 446051.0
+        }
+      },
+      "by_city": {
+        "Ahmedabad": {
+          "n": 101,
+          "mae": 253099.0
+        },
+        "Bengaluru": {
+          "n": 549,
+          "mae": 533935.0
+        },
+        "Chennai": {
+          "n": 135,
+          "mae": 315148.0
+        },
+        "Gurugram": {
+          "n": 153,
+          "mae": 488005.0
+        },
+        "Hyderabad": {
+          "n": 271,
+          "mae": 458094.0
+        },
+        "Mumbai": {
+          "n": 241,
+          "mae": 428912.0
+        },
+        "Pune": {
+          "n": 174,
+          "mae": 432961.0
+        }
+      },
+      "by_exp_band": {
+        "0-1 yrs": {
+          "n": 564,
+          "mae": 167316.0
+        },
+        "11-15 yrs": {
+          "n": 71,
+          "mae": 918362.0
+        },
+        "2-3 yrs": {
+          "n": 631,
+          "mae": 331881.0
+        },
+        "4-6 yrs": {
+          "n": 615,
+          "mae": 533055.0
+        },
+        "7-10 yrs": {
+          "n": 342,
+          "mae": 729289.0
+        }
+      },
+      "by_seniority": {
+        "director": {
+          "n": 68,
+          "mae": 931560.0
+        },
+        "entry": {
+          "n": 420,
+          "mae": 199659.0
+        },
+        "intern": {
+          "n": 101,
+          "mae": 102727.0
+        },
+        "lead": {
+          "n": 213,
+          "mae": 681207.0
+        },
+        "manager": {
+          "n": 315,
+          "mae": 494759.0
+        },
+        "mid": {
+          "n": 659,
+          "mae": 410638.0
+        },
+        "senior": {
+          "n": 435,
+          "mae": 493228.0
+        }
+      }
+    },
+    "ExtraTrees": {
+      "cv_mae": 412520.0,
+      "holdout": {
+        "mae": 433186.03,
+        "rmse": 753027.83,
+        "r2": 0.4706,
+        "medae": 215348.87,
+        "mean_abs_pct_err": 0.6315
+      },
+      "by_family": {
+        "admin": {
+          "n": 58,
+          "mae": 339885.0
+        },
+        "customer-service": {
+          "n": 69,
+          "mae": 154191.0
+        },
+        "data": {
+          "n": 94,
+          "mae": 580221.0
+        },
+        "design": {
+          "n": 92,
+          "mae": 381345.0
+        },
+        "finance": {
+          "n": 102,
+          "mae": 515253.0
+        },
+        "hr": {
+          "n": 77,
+          "mae": 360920.0
+        },
+        "manufacturing": {
+          "n": 73,
+          "mae": 307287.0
+        },
+        "marketing": {
+          "n": 93,
+          "mae": 311304.0
+        },
+        "other": {
+          "n": 326,
+          "mae": 595137.0
+        },
+        "sales": {
+          "n": 328,
+          "mae": 315444.0
+        },
+        "software-eng": {
+          "n": 617,
+          "mae": 443494.0
+        }
+      },
+      "by_city": {
+        "Ahmedabad": {
+          "n": 101,
+          "mae": 264231.0
+        },
+        "Bengaluru": {
+          "n": 549,
+          "mae": 543496.0
+        },
+        "Chennai": {
+          "n": 135,
+          "mae": 326648.0
+        },
+        "Gurugram": {
+          "n": 153,
+          "mae": 459042.0
+        },
+        "Hyderabad": {
+          "n": 271,
+          "mae": 462815.0
+        },
+        "Mumbai": {
+          "n": 241,
+          "mae": 433510.0
+        },
+        "Pune": {
+          "n": 174,
+          "mae": 449256.0
+        }
+      },
+      "by_exp_band": {
+        "0-1 yrs": {
+          "n": 564,
+          "mae": 165342.0
+        },
+        "11-15 yrs": {
+          "n": 71,
+          "mae": 935713.0
+        },
+        "2-3 yrs": {
+          "n": 631,
+          "mae": 332932.0
+        },
+        "4-6 yrs": {
+          "n": 615,
+          "mae": 545938.0
+        },
+        "7-10 yrs": {
+          "n": 342,
+          "mae": 732654.0
+        }
+      },
+      "by_seniority": {
+        "director": {
+          "n": 68,
+          "mae": 858393.0
+        },
+        "entry": {
+          "n": 420,
+          "mae": 196216.0
+        },
+        "intern": {
+          "n": 101,
+          "mae": 90489.0
+        },
+        "lead": {
+          "n": 213,
+          "mae": 688410.0
+        },
+        "manager": {
+          "n": 315,
+          "mae": 496285.0
+        },
+        "mid": {
+          "n": 659,
+          "mae": 422676.0
+        },
+        "senior": {
+          "n": 435,
+          "mae": 503204.0
+        }
+      }
+    },
+    "HistGradientBoosting": {
+      "cv_mae": 410304.43,
+      "holdout": {
+        "mae": 420066.86,
+        "rmse": 714779.04,
+        "r2": 0.523,
+        "medae": 207549.0,
+        "mean_abs_pct_err": 0.6078
+      },
+      "by_family": {
+        "admin": {
+          "n": 58,
+          "mae": 331040.0
+        },
+        "customer-service": {
+          "n": 69,
+          "mae": 167088.0
+        },
+        "data": {
+          "n": 94,
+          "mae": 560571.0
+        },
+        "design": {
+          "n": 92,
+          "mae": 363422.0
+        },
+        "finance": {
+          "n": 102,
+          "mae": 462278.0
+        },
+        "hr": {
+          "n": 77,
+          "mae": 285923.0
+        },
+        "manufacturing": {
+          "n": 73,
+          "mae": 317269.0
+        },
+        "marketing": {
+          "n": 93,
+          "mae": 320296.0
+        },
+        "other": {
+          "n": 326,
+          "mae": 576071.0
+        },
+        "sales": {
+          "n": 328,
+          "mae": 297455.0
+        },
+        "software-eng": {
+          "n": 617,
+          "mae": 435337.0
+        }
+      },
+      "by_city": {
+        "Ahmedabad": {
+          "n": 101,
+          "mae": 241712.0
+        },
+        "Bengaluru": {
+          "n": 549,
+          "mae": 525028.0
+        },
+        "Chennai": {
+          "n": 135,
+          "mae": 290234.0
+        },
+        "Gurugram": {
+          "n": 153,
+          "mae": 473723.0
+        },
+        "Hyderabad": {
+          "n": 271,
+          "mae": 451848.0
+        },
+        "Mumbai": {
+          "n": 241,
+          "mae": 416961.0
+        },
+        "Pune": {
+          "n": 174,
+          "mae": 449691.0
+        }
+      },
+      "by_exp_band": {
+        "0-1 yrs": {
+          "n": 564,
+          "mae": 166826.0
+        },
+        "11-15 yrs": {
+          "n": 71,
+          "mae": 801269.0
+        },
+        "2-3 yrs": {
+          "n": 631,
+          "mae": 326756.0
+        },
+        "4-6 yrs": {
+          "n": 615,
+          "mae": 533559.0
+        },
+        "7-10 yrs": {
+          "n": 342,
+          "mae": 706688.0
+        }
+      },
+      "by_seniority": {
+        "director": {
+          "n": 68,
+          "mae": 804510.0
+        },
+        "entry": {
+          "n": 420,
+          "mae": 189667.0
+        },
+        "intern": {
+          "n": 101,
+          "mae": 97033.0
+        },
+        "lead": {
+          "n": 213,
+          "mae": 648154.0
+        },
+        "manager": {
+          "n": 315,
+          "mae": 506158.0
+        },
+        "mid": {
+          "n": 659,
+          "mae": 401635.0
+        },
+        "senior": {
+          "n": 435,
+          "mae": 506405.0
+        }
+      }
+    },
+    "GradientBoosting": {
+      "cv_mae": 400893.58,
+      "holdout": {
+        "mae": 422341.81,
+        "rmse": 719903.47,
+        "r2": 0.5161,
+        "medae": 214141.61,
+        "mean_abs_pct_err": 0.6327
+      },
+      "by_family": {
+        "admin": {
+          "n": 58,
+          "mae": 277632.0
+        },
+        "customer-service": {
+          "n": 69,
+          "mae": 153201.0
+        },
+        "data": {
+          "n": 94,
+          "mae": 535073.0
+        },
+        "design": {
+          "n": 92,
+          "mae": 383914.0
+        },
+        "finance": {
+          "n": 102,
+          "mae": 477294.0
+        },
+        "hr": {
+          "n": 77,
+          "mae": 324695.0
+        },
+        "manufacturing": {
+          "n": 73,
+          "mae": 297221.0
+        },
+        "marketing": {
+          "n": 93,
+          "mae": 309726.0
+        },
+        "other": {
+          "n": 326,
+          "mae": 593532.0
+        },
+        "sales": {
+          "n": 328,
+          "mae": 314852.0
+        },
+        "software-eng": {
+          "n": 617,
+          "mae": 437234.0
+        }
+      },
+      "by_city": {
+        "Ahmedabad": {
+          "n": 101,
+          "mae": 257465.0
+        },
+        "Bengaluru": {
+          "n": 549,
+          "mae": 505447.0
+        },
+        "Chennai": {
+          "n": 135,
+          "mae": 312777.0
+        },
+        "Gurugram": {
+          "n": 153,
+          "mae": 473178.0
+        },
+        "Hyderabad": {
+          "n": 271,
+          "mae": 455531.0
+        },
+        "Mumbai": {
+          "n": 241,
+          "mae": 425523.0
+        },
+        "Pune": {
+          "n": 174,
+          "mae": 432381.0
+        }
+      },
+      "by_exp_band": {
+        "0-1 yrs": {
+          "n": 564,
+          "mae": 164584.0
+        },
+        "11-15 yrs": {
+          "n": 71,
+          "mae": 961498.0
+        },
+        "2-3 yrs": {
+          "n": 631,
+          "mae": 325429.0
+        },
+        "4-6 yrs": {
+          "n": 615,
+          "mae": 518132.0
+        },
+        "7-10 yrs": {
+          "n": 342,
+          "mae": 723710.0
+        }
+      },
+      "by_seniority": {
+        "director": {
+          "n": 68,
+          "mae": 987113.0
+        },
+        "entry": {
+          "n": 420,
+          "mae": 188029.0
+        },
+        "intern": {
+          "n": 101,
+          "mae": 108936.0
+        },
+        "lead": {
+          "n": 213,
+          "mae": 665789.0
+        },
+        "manager": {
+          "n": 315,
+          "mae": 497505.0
+        },
+        "mid": {
+          "n": 659,
+          "mae": 401352.0
+        },
+        "senior": {
+          "n": 435,
+          "mae": 480890.0
+        }
+      }
+    }
+  }
+}

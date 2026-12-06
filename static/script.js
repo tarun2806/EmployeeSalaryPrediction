@@ -4,8 +4,9 @@ let modelSchema = null;
 let historyPage = 1, historySearchTerm = "", allHistoryItems = [];
 const HISTORY_PAGE_SIZE = 20;
 
-// Bulk workflow state
-let bulkFile = null, bulkValid = [], bulkErrors = [], bulkAllValid = null, currentJobId = null;
+// Bulk workflow state — jobs are EPHEMERAL: the token below is the only key,
+// held in memory for this page session. Nothing is listed or shared server-side.
+let bulkFile = null, bulkValid = [], bulkErrors = [], bulkAllValid = null, currentJobToken = null;
 let bulkResultsAll = [], bulkResultsPage = 1, bulkSort = {key: "Estimated_Salary", dir: -1};
 const BULK_PAGE_SIZE = 25;
 
@@ -21,7 +22,7 @@ async function api(path, options = {}) {
     const opts = { ...options };
     opts.headers = { ...(opts.headers || {}) };
     if (opts.body && typeof opts.body === "string") opts.headers["Content-Type"] = "application/json";
-    const res = await fetch(path, opts);
+    const res = await fetch(path, { credentials: "same-origin", ...opts });
     let data = null;
     try { data = await res.json(); } catch (_) {}
     if (!res.ok) {
@@ -30,20 +31,61 @@ async function api(path, options = {}) {
     }
     return data;
 }
+
+// User-facing error text — never raw stack traces or internal details.
+function friendlyError(err) {
+    if (!err) return "Something went wrong. Please try again.";
+    if (err.status === 429) return "Rate limit reached — please wait a moment and try again.";
+    if (err.status === 404) return "This item was not found — it may have expired or been deleted.";
+    if (err.status === 503) return "The service is busy or temporarily unavailable — please retry shortly.";
+    if (err.status === 0 || err instanceof TypeError) return "Network problem — check your connection and try again.";
+    return err.message || "Something went wrong. Please try again.";
+}
+function bulkError(msg) {
+    const el = document.getElementById("bulkError");
+    if (!msg) { el.classList.add("hidden"); el.textContent = ""; return; }
+    el.textContent = msg; el.classList.remove("hidden");
+}
+
 const fmt = (v, cur = true) => v == null ? "—" : (cur ? Number(v).toLocaleString(undefined, {maximumFractionDigits: 0}) : v);
+// Salary unit label for bulk/scenario displays. Backend is authoritative;
+// this only formats the unit string the API returns.
+function salaryUnitLabel(salaryUnit, period) {
+    const per = period === "annual" ? "/yr" : "/mo";
+    if (salaryUnit === "inr_annual") return "₹" + per;
+    if (salaryUnit === "inr_monthly") return "₹" + per;
+    if (salaryUnit === "monthly_income_dataset_currency") return "USD" + per + " (dataset)";
+    return (salaryUnit || "salary") + per;
+}
+// Currency symbol — "" when the unit's currency is unspecified (never guess ₹/$).
+function salaryCurrencySymbol(unit) {
+    const u = (unit || "").toLowerCase();
+    if (u.includes("inr")) return "₹";
+    return "";
+}
+// Human label for salary displays; backend salary_unit is authoritative.
+function salaryDisplayLabel(unit, period) {
+    const u = (unit || "").toLowerCase();
+    if (u === "monthly_income_dataset_currency") return "USD / month (dataset currency)";
+    if (u.includes("inr")) return "₹ / " + (period === "annual" ? "year" : "month") + " (INR)";
+    if (u.includes("annual")) return "dataset units / year (currency unspecified)";
+    return "dataset units / " + (period === "annual" ? "year" : "month") + " (unspecified)";
+}
 
 // ---------- Boot ----------
-async function boot() {
-    document.getElementById("appView").classList.remove("hidden");
+function boot() {
     loadModelSchema(); loadDashboard(); checkHealth();
-    fetchJobs();
 }
 
 // ---------- Navigation ----------
 document.querySelectorAll(".nav-item").forEach(i => i.addEventListener("click", () => switchTab(i.dataset.tab)));
 document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.goto)));
 function switchTab(tab) {
-    document.querySelectorAll(".nav-item").forEach(i => i.classList.toggle("active", i.dataset.tab === tab));
+    document.querySelectorAll(".nav-item").forEach(i => {
+        const on = i.dataset.tab === tab;
+        i.classList.toggle("active", on);
+        if (on) i.setAttribute("aria-current", "page"); else i.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
     document.getElementById(tab).classList.add("active");
     const [t, s] = PAGE_META[tab] || [tab, ""];
@@ -81,17 +123,52 @@ async function loadModelSchema() {
         }
         document.getElementById("miVersion").textContent = modelSchema.active_version;
         document.getElementById("miDataset").textContent = modelSchema.dataset || "—";
-        document.getElementById("miUnit").textContent = isIndia ? "₹ / year (annual INR, dataset)" : (modelSchema.salary_unit === "monthly_income_dataset_currency" ? "USD / month (dataset currency)" : "₹ / month (estimate)");
+        document.getElementById("miUnit").textContent = isIndia ? "₹ / year (annual INR, dataset)" : salaryDisplayLabel(modelSchema.salary_unit, modelSchema.salary_period);
+        document.getElementById("miPeriod").textContent = modelSchema.salary_period === "annual" ? "Annual" : modelSchema.salary_period === "monthly" ? "Monthly" : (modelSchema.salary_period || "—");
+        document.getElementById("miTrained").textContent = modelSchema.trained_at ? String(modelSchema.trained_at).slice(0, 10) : "—";
+        document.getElementById("miFingerprint").textContent = modelSchema.dataset_fingerprint ? String(modelSchema.dataset_fingerprint).slice(0, 16) + "…" : "—";
         document.getElementById("miFeatures").textContent = modelSchema.features.join(", ");
+        // interval methodology
+        const miI = document.getElementById("miInterval"); miI.innerHTML = "";
+        const iv = modelSchema.interval;
+        if (iv) {
+            const rows = [
+                ["Method", iv.calibration === "split_conformal_abs_nonconformity"
+                    ? "Quantile models (p10–p90) + split-conformal adjustment" : (iv.type || "—")],
+                ["Target coverage", iv.target_coverage != null ? Math.round(iv.target_coverage * 100) + "%" : "—"],
+                ["Measured coverage (held-out)", iv.holdout_coverage != null ? (iv.holdout_coverage * 100).toFixed(1) + "%" : "—"],
+                ["Mean interval width", iv.holdout_mean_width_inr != null ? "₹" + Number(iv.holdout_mean_width_inr).toLocaleString("en-IN") : "—"],
+                ["Calibration", iv.note || "—"],
+            ];
+            rows.forEach(([k, v]) => {
+                const d = document.createElement("div"); d.className = "flex justify-between gap-4";
+                const a = document.createElement("span"); a.style.color = "var(--faint)"; a.textContent = k;
+                const b = document.createElement("span"); b.className = "font-semibold text-right"; b.textContent = v;
+                d.appendChild(a); d.appendChild(b); miI.appendChild(d);
+            });
+        } else {
+            const p = document.createElement("p"); p.textContent = "No prediction interval is provided by the active model — point estimates only.";
+            miI.appendChild(p);
+        }
+        // limitations — honest, static disclosure (never invented metrics)
+        const miL = document.getElementById("miLimits"); miL.innerHTML = "";
+        [
+            "Salary postings are advertised ranges, not necessarily accepted offers — predictions estimate typical postings for a profile.",
+            "High salaries tend to be underpredicted and low salaries overpredicted (regression toward the mean).",
+            "Error differs by seniority group; some seniority bands have substantially wider intervals.",
+            "Predictions reflect the training period; they do not account for market changes after training.",
+            "Estimates are decision support only — not a basis for employment decisions on their own.",
+        ].forEach(t => { const li = document.createElement("li"); li.textContent = "• " + t; miL.appendChild(li); });
         document.getElementById("miCaveats").innerHTML = "";
         (modelSchema.caveats || []).forEach(c => {
             const li = document.createElement("li"); li.textContent = "• " + c;
             document.getElementById("miCaveats").appendChild(li);
         });
         const isInd = isIndiaModel();
-        const unit = isInd ? "₹" : (modelSchema.salary_unit === "monthly_income_dataset_currency" ? "" : "₹");
-        document.getElementById("dUnit1").textContent = isInd ? "₹ / year (annual, dataset)" : (unit ? "₹ / month (estimate)" : "USD / month (dataset)");
-        document.getElementById("salUnit").textContent = isInd ? "₹ / year · market benchmark (annual INR)" : (unit ? "₹ / month · benchmark estimate" : "USD / month · benchmark estimate");
+        const unitSym = isInd ? "₹" : salaryCurrencySymbol(modelSchema.salary_unit);
+        const unitLbl = isInd ? "₹ / year (annual, dataset)" : salaryDisplayLabel(modelSchema.salary_unit, modelSchema.salary_period);
+        document.getElementById("dUnit1").textContent = unitLbl + (isInd ? "" : " · estimate");
+        document.getElementById("salUnit").textContent = unitLbl + " · benchmark estimate";
         // categories
         const fill = (id, vals) => { const el = document.getElementById(id); el.innerHTML = "";
             (vals || []).forEach(v => { const d = document.createElement("div"); d.textContent = v; el.appendChild(d); }); };
@@ -120,11 +197,26 @@ async function loadModelSchema() {
             d.appendChild(p); d.appendChild(n); mets.appendChild(d);
         });
         if (!mets.children.length) { const p = document.createElement("p"); p.className = "text-xs"; p.style.color = "var(--dim)"; p.textContent = "No evaluation metrics recorded for this version."; mets.appendChild(p); }
-        // template column guide
+        // template column guide — {name, required, note} objects from /api/model
         const tc = document.getElementById("tplColumns"); tc.innerHTML = "";
         (modelSchema.template_columns || []).forEach(c => {
-            const d = document.createElement("div"); d.textContent = "• " + c; tc.appendChild(d);
+            const d = document.createElement("div");
+            const name = document.createElement("span");
+            name.className = "font-semibold"; name.style.color = "var(--text)";
+            name.textContent = (c.required ? "• " : "◦ ") + c.name + (c.required ? " *" : "");
+            d.appendChild(name);
+            if (c.note) {
+                const n = document.createElement("span"); n.style.color = "var(--faint)";
+                n.textContent = " — " + c.note; d.appendChild(n);
+            }
+            tc.appendChild(d);
         });
+        if (modelSchema.bulk_limits) {
+            const lim = document.createElement("div");
+            lim.style.marginTop = "6px"; lim.style.color = "var(--faint)";
+            lim.textContent = `Limits: ${modelSchema.bulk_limits.formats.join("/")} · max ${modelSchema.bulk_limits.max_file_mb} MB · ${modelSchema.bulk_limits.max_rows.toLocaleString()} rows. * = required.`;
+            tc.appendChild(lim);
+        }
         // dept hint for scenario overrides
         const hint = document.getElementById("deptIncHint");
         if (hint) hint.textContent = "Departments: " + (modelSchema.categories.Department || []).join(", ");
@@ -142,6 +234,20 @@ function populateSelect(id, values) {
     });
 }
 const isIndiaModel = () => modelSchema && modelSchema.kind === "india_salary";
+// Pre-flight checks mirroring backend bounds; returns a message or null.
+function validatePredictPayload(p, isInd) {
+    const num = (v, lo, hi, label) => {
+        if (!Number.isFinite(v)) return label + " must be a number.";
+        if (v < lo || v > hi) return label + " must be between " + lo + " and " + hi + ".";
+        return null;
+    };
+    if (isInd) {
+        if (!p.Job_Title) return "Please select a supported job title.";
+        return num(p.Experience, 0, 40, "Experience");
+    }
+    return num(p.Age, 16, 100, "Age") || num(p.Experience, 0, 60, "Experience")
+        || num(p.Hours, 0, 500, "Monthly hours") || num(p.Satisfaction, 0, 1, "Satisfaction score");
+}
 const fmtSalary = (v) => v == null ? "—" : "₹" + Number(v).toLocaleString("en-IN", {maximumFractionDigits: 0});
 document.getElementById("Job_Title").addEventListener("change", e => {
     const fam = (modelSchema && modelSchema.job_families || {})[e.target.value];
@@ -161,12 +267,12 @@ async function checkHealth() {
     }
 }
 
-// ---------- Dashboard ----------
+// ---------- Dashboard (browser-local data only) ----------
 async function loadDashboard() {
     try {
-        const [jobs, summary] = await Promise.all([api("/api/bulk/jobs"), api("/api/analytics/summary")]);
-        document.getElementById("dPredictions").textContent = summary.total_predictions || 0;
-        const latest = jobs.items && jobs.items[0];
+        const [preds, bulks] = await Promise.all([LocalHistory.listPredictions(), LocalHistory.listBulks()]);
+        document.getElementById("dPredictions").textContent = preds.length;
+        const latest = bulks.sort((a, b) => (b.ts || 0) - (a.ts || 0))[0];
         if (!latest) {
             document.getElementById("dashOnboarding").classList.remove("hidden");
             document.getElementById("dashData").classList.add("hidden");
@@ -176,53 +282,36 @@ async function loadDashboard() {
         document.getElementById("dashData").classList.remove("hidden");
         const s = latest.summary || {};
         document.getElementById("dEmployees").textContent = latest.valid_rows ?? s.succeeded ?? "—";
-        const cur = s.avg_current_salary, bench = s.avg_estimated_salary;
-        document.getElementById("dCurrent").textContent = fmt(cur);
-        document.getElementById("dBenchmark").textContent = fmt(bench);
-        const inc = document.getElementById("dIncrement"), pay = document.getElementById("dPayroll");
-        if (latest.id) {
-            // show last scenario if stored on job detail
-            api(`/api/bulk/jobs/${latest.id}`).then(d => {
-                if (d.scenario) {
-                    inc.textContent = (d.scenario.avg_increment_pct ?? "—") + "%";
-                    pay.textContent = fmt(d.scenario.total_additional_annual_cost);
-                } else { inc.textContent = "—"; pay.textContent = "—"; }
-            }).catch(() => {});
-        }
-        // dept chart from latest job results
-        api(`/api/bulk/jobs/${latest.id}`).then(d => {
-            const dept = {};
-            (d.results || []).forEach(r => {
-                if (r.Status !== "ok") return;
-                const x = dept[r.Department] = dept[r.Department] || {est: [], cur: []};
-                x.est.push(r.Estimated_Salary); if (r.Current_Salary != null) x.cur.push(r.Current_Salary);
-            });
-            const labels = Object.keys(dept);
-            if (dashDeptChart) dashDeptChart.destroy();
-            dashDeptChart = new Chart(document.getElementById("dashDeptChart"), {
-                type: "bar",
-                data: { labels,
-                    datasets: [
-                        { label: "Avg benchmark", data: labels.map(k => +(dept[k].est.reduce((a,b)=>a+b,0)/dept[k].est.length).toFixed(0)), backgroundColor: "rgba(91,140,255,.75)", borderRadius: 6 },
-                        { label: "Avg current", data: labels.map(k => dept[k].cur.length ? +(dept[k].cur.reduce((a,b)=>a+b,0)/dept[k].cur.length).toFixed(0) : 0), backgroundColor: "rgba(124,91,255,.55)", borderRadius: 6 }] },
-                options: { responsive: true, maintainAspectRatio: false,
-                    plugins: { legend: { labels: { color: "#8b95a5", font: { size: 11 } } } },
-                    scales: { y: { grid: { color: "rgba(255,255,255,.05)" }, border: { display: false }, ticks: { color: "#8b95a5", font: { size: 10 } } },
-                              x: { grid: { display: false }, ticks: { color: "#8b95a5", font: { size: 10 } } } } },
-            });
-        }).catch(() => {});
-        // recent jobs list
+        document.getElementById("dCurrent").textContent = fmt(s.avg_current_salary);
+        document.getElementById("dBenchmark").textContent = fmt(s.avg_estimated_salary);
+        document.getElementById("dIncrement").textContent = "—";
+        document.getElementById("dPayroll").textContent = "—";
+        // dept chart from stored aggregate stats (no per-employee rows kept)
+        const dept = s.dept_stats || {};
+        const labels = Object.keys(dept);
+        if (dashDeptChart) dashDeptChart.destroy();
+        dashDeptChart = new Chart(document.getElementById("dashDeptChart"), {
+            type: "bar",
+            data: { labels,
+                datasets: [
+                    { label: "Avg benchmark", data: labels.map(k => dept[k].avg_estimated_salary ?? 0), backgroundColor: "rgba(91,140,255,.75)", borderRadius: 6 },
+                    { label: "Avg current", data: labels.map(k => dept[k].avg_current_salary ?? 0), backgroundColor: "rgba(124,91,255,.55)", borderRadius: 6 }] },
+            options: { responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { labels: { color: "#8b95a5", font: { size: 11 } } } },
+                scales: { y: { grid: { color: "rgba(255,255,255,.05)" }, border: { display: false }, ticks: { color: "#8b95a5", font: { size: 10 } } },
+                          x: { grid: { display: false }, ticks: { color: "#8b95a5", font: { size: 10 } } } } },
+        });
+        // recent bulk summaries (this browser only)
         const jb = document.getElementById("dashJobs"); jb.innerHTML = "";
-        jobs.items.slice(0, 4).forEach(j => {
+        bulks.sort((a, b) => (b.ts || 0) - (a.ts || 0)).slice(0, 4).forEach(j => {
             const d = document.createElement("div");
             d.className = "flex justify-between items-center py-1.5 border-b"; d.style.borderColor = "var(--border)";
             const l = document.createElement("span"); l.className = "truncate"; l.style.color = "var(--text)";
-            l.textContent = `#${j.id} ${j.filename}`;
+            l.textContent = j.filename || "bulk upload";
             const r = document.createElement("span"); r.style.color = "var(--dim)"; r.className = "text-xs mono";
-            r.textContent = `${j.valid_rows}/${j.total_rows} rows · ${(j.created_at||"").slice(5,10)}`;
+            r.textContent = `${j.valid_rows ?? "—"}/${j.total_rows ?? "—"} rows · ${new Date(j.ts || 0).toISOString().slice(5, 10)}`;
             d.appendChild(l); d.appendChild(r); jb.appendChild(d);
         });
-        if (!jobs.items.length) { const p = document.createElement("p"); p.className = "text-xs"; p.style.color = "var(--dim)"; p.textContent = "No jobs yet."; jb.appendChild(p); }
     } catch (err) { console.error("dashboard:", err); }
 }
 
@@ -254,6 +343,9 @@ document.getElementById("predictForm").addEventListener("submit", async (e) => {
         Promotion: document.querySelector('input[name="Promotion"]:checked').value,
         Satisfaction: parseFloat(document.getElementById("Satisfaction").value),
     };
+    // Client-side pre-validation (backend remains authoritative).
+    const vErr = validatePredictPayload(payload, isInd);
+    if (vErr) { errEl.textContent = vErr; errEl.classList.remove("hidden"); btn.disabled = false; document.getElementById("btnPredictLabel").textContent = "Run prediction"; return; }
     try {
         const result = await api("/api/predict", { method: "POST", body: JSON.stringify(payload) });
         document.getElementById("resultEmpty").classList.add("hidden");
@@ -262,10 +354,15 @@ document.getElementById("predictForm").addEventListener("submit", async (e) => {
         document.getElementById("explainBlock").classList.toggle("hidden", isInd);
         document.getElementById("riskBadge").classList.add("hidden");
         if (isInd) {
+            document.getElementById("salPeriodLabel").textContent = "Estimated annual salary (INR)";
             document.getElementById("salText").textContent = fmtSalary(result.salary_annual_inr);
             document.getElementById("salRangeLine").classList.remove("hidden");
             document.getElementById("salRangeLine").textContent =
-                `Market range (p10–p90): ${fmtSalary(result.salary_p10_inr)} – ${fmtSalary(result.salary_p90_inr)} · ${result.market_observations ?? "?"} supporting postings`;
+                `Model range (p10–p90): ${fmtSalary(result.salary_p10_inr)} – ${fmtSalary(result.salary_p90_inr)} · ~80% target coverage on held-out data, not a guaranteed range · ${result.market_observations ?? "?"} supporting postings`;
+            const eq = result.salary_annual_inr != null ? Math.round(result.salary_annual_inr / 12) : null;
+            const eqEl = document.getElementById("salEquivalent");
+            eqEl.classList.remove("hidden");
+            eqEl.textContent = eq != null ? `≈ ${fmtSalary(eq)} /month equivalent` : "";
             document.getElementById("resultProvenance").classList.remove("hidden");
             document.getElementById("resultProvenance").textContent =
                 `Title: ${result.canonical_title} · Family: ${result.job_family} · Support: ${result.support_level} · ${result.range_note || ""}`;
@@ -277,10 +374,21 @@ document.getElementById("predictForm").addEventListener("submit", async (e) => {
             document.getElementById("explainBlock").classList.remove("hidden");
             document.getElementById("riskBadge").classList.remove("hidden");
             document.getElementById("salRangeLine").classList.add("hidden");
-            document.getElementById("resultProvenance").classList.add("hidden");
-            const unit = result.salary_unit === "monthly_income_dataset_currency" ? "" : "₹";
-            document.getElementById("salText").textContent = unit + fmt(result.salary);
-            document.getElementById("salUnit").textContent = unit ? "₹ / month · benchmark estimate" : "USD / month · benchmark estimate";
+            document.getElementById("salEquivalent").classList.add("hidden");
+            document.getElementById("salEquivalent").textContent = "";
+            const period = result.salary_period === "annual" ? "annual" : "monthly";
+            document.getElementById("salPeriodLabel").textContent = "Estimated " + period + " salary";
+            const unitSym = isIndiaModel() ? "₹" : salaryCurrencySymbol(result.salary_unit);
+            document.getElementById("salText").textContent = unitSym + fmt(result.salary);
+            document.getElementById("salUnit").textContent = salaryDisplayLabel(result.salary_unit, result.salary_period) + " · benchmark estimate";
+            // Equivalent in the other period — display conversion of the API value only.
+            if (result.salary != null) {
+                const eqEl = document.getElementById("salEquivalent");
+                eqEl.classList.remove("hidden");
+                eqEl.textContent = period === "annual"
+                    ? `≈ ${unitSym}${fmt(Math.round(result.salary / 12))} /month equivalent`
+                    : `≈ ${unitSym}${fmt(Math.round(result.salary * 12))} /year equivalent`;
+            }
             document.getElementById("riskText").textContent = (result.risk * 100).toFixed(1) + "%";
             const fill = document.getElementById("riskBarFill");
             fill.style.width = (result.risk * 100) + "%";
@@ -304,7 +412,19 @@ document.getElementById("predictForm").addEventListener("submit", async (e) => {
             }
             renderImportanceChart(result.features || [], result.feat_imp || []);
         }
-    } catch (err) { errEl.textContent = err.message; errEl.classList.remove("hidden"); }
+        document.getElementById("resultAnnounce").textContent =
+            "Prediction complete. " + document.getElementById("salPeriodLabel").textContent +
+            ": " + document.getElementById("salText").textContent + ".";
+        // Save a summary locally (browser only — never sent to the server)
+        LocalHistory.addPrediction({
+            name: payload.Name || "Anonymous",
+            salary: result.salary ?? result.salary_annual_inr ?? null,
+            risk: result.risk ?? null,
+            unit: result.salary_unit || null,
+            model: result.model_version || "",
+            kind: isInd ? "india_salary" : "standard",
+        }).catch(() => {});
+    } catch (err) { errEl.textContent = friendlyError(err); errEl.classList.remove("hidden"); }
     finally { btn.disabled = false; document.getElementById("btnPredictLabel").textContent = "Run prediction"; }
 });
 function renderImportanceChart(labels, data) {
@@ -333,10 +453,14 @@ dropzone.addEventListener("drop", e => {
     e.preventDefault(); dropzone.classList.remove("drag");
     if (e.dataTransfer.files[0]) setBulkFile(e.dataTransfer.files[0]);
 });
+dropzone.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); document.getElementById("bulkFile").click(); }
+});
 document.getElementById("bulkFile").addEventListener("change", e => { if (e.target.files[0]) setBulkFile(e.target.files[0]); });
 function setBulkFile(f) {
-    if (!/\.(csv|xlsx)$/i.test(f.name)) { alert("Only .csv and .xlsx files are supported."); return; }
-    if (f.size > 5 * 1024 * 1024) { alert("File exceeds 5 MB limit."); return; }
+    bulkError(null);
+    if (!/\.(csv|xlsx)$/i.test(f.name)) { bulkError("Only .csv and .xlsx files are supported."); return; }
+    if (f.size > 5 * 1024 * 1024) { bulkError("File exceeds the 5 MB limit."); return; }
     bulkFile = f;
     document.getElementById("bulkFileName").textContent = f.name + " · " + (f.size / 1024).toFixed(1) + " KB";
     document.getElementById("bulkFileName").classList.remove("hidden");
@@ -373,7 +497,7 @@ async function validateBulkFile() {
         document.getElementById("vValidWrap").classList.toggle("hidden", !(data.sample_valid || []).length);
         document.getElementById("btnProcess").disabled = data.valid_rows === 0;
         setBulkStep(2);
-    } catch (err) { alert("Validation failed: " + err.message); }
+    } catch (err) { bulkError("Validation failed: " + friendlyError(err)); }
 }
 function setBulkStep(n) {
     for (let i = 1; i <= 5; i++) {
@@ -386,22 +510,39 @@ function setBulkStep(n) {
         s.classList.toggle("active", sn === n);
     });
 }
-document.getElementById("btnBackUpload").addEventListener("click", () => setBulkStep(1));
+document.getElementById("btnBackUpload").addEventListener("click", () => { bulkError(null); setBulkStep(1); });
 document.getElementById("btnProcess").addEventListener("click", async () => {
     const btn = document.getElementById("btnProcess"); btn.disabled = true; btn.textContent = "Processing…";
     const fd = new FormData(); fd.append("file", bulkFile);
     try {
         const data = await api("/api/bulk/process", { method: "POST", body: fd });
-        currentJobId = data.job_id;
-        loadJobResults(data.job_id);
+        currentJobToken = data.job_token;
+        // Persist only the job SUMMARY locally — never the uploaded sheet or rows.
+        LocalHistory.addBulk({
+            filename: bulkFile ? bulkFile.name : "upload",
+            model_version: null,
+            total_rows: data.summary ? data.summary.total_rows : null,
+            valid_rows: data.summary ? data.summary.processed : null,
+            invalid_rows: data.summary ? (data.summary.failed + (data.summary.validation_errors || 0)) : null,
+            summary: data.summary || null,
+        }).then(() => loadDashboard()).catch(() => {});
+        loadJobResults(data.job_token).catch(err => bulkError("Could not load job results: " + friendlyError(err)));
         setBulkStep(3);
-    } catch (err) { alert("Processing failed: " + err.message); btn.disabled = false; btn.textContent = "Process salary estimates →"; }
+    } catch (err) {
+        bulkError("Processing failed: " + friendlyError(err));
+        // Job may or may not exist server-side — do NOT auto-resubmit the file.
+        btn.disabled = false; btn.textContent = "Process salary estimates →";
+    }
 });
-async function loadJobResults(jobId) {
-    const d = await api(`/api/bulk/jobs/${jobId}`);
-    currentJobId = jobId;
-    document.getElementById("jobIdLabel").textContent = "#" + jobId;
+async function loadJobResults(jobToken) {
+    const d = await api(`/api/bulk/jobs/${jobToken}`);
+    currentJobToken = jobToken;
+    document.getElementById("jobIdLabel").textContent = "session " + jobToken.slice(0, 6) + "…";
     document.getElementById("jobModel").textContent = d.model_version;
+    const ul = salaryUnitLabel(d.salary_unit, d.salary_period);
+    document.getElementById("bulkThCurrent").textContent = "Current (" + ul + ")";
+    document.getElementById("bulkThBenchmark").textContent = "Benchmark (" + ul + ")";
+    document.getElementById("bulkThDelta").textContent = "Δ vs current (" + ul + ")";
     bulkResultsAll = d.results || [];
     bulkErrors = d.errors || [];
     bulkResultsPage = 1;
@@ -462,30 +603,96 @@ function renderBulkTable() {
     document.getElementById("btnBulkPrev").disabled = bulkResultsPage <= 1;
     document.getElementById("btnBulkNext").disabled = bulkResultsPage >= pages;
 }
-document.querySelectorAll("#bulkResultsTable th[data-sort]").forEach(th => th.addEventListener("click", () => {
+function sortBulkBy(th) {
     const k = th.dataset.sort;
     if (bulkSort.key === k) bulkSort.dir *= -1; else { bulkSort = { key: k, dir: -1 }; }
+    document.querySelectorAll("#bulkResultsTable th[data-sort]").forEach(h => {
+        h.removeAttribute("aria-sort");
+        h.setAttribute("tabindex", "0");
+    });
+    th.setAttribute("aria-sort", bulkSort.dir === 1 ? "ascending" : "descending");
     renderBulkTable();
-}));
+}
+document.querySelectorAll("#bulkResultsTable th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => sortBulkBy(th));
+    th.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); sortBulkBy(th); }
+    });
+});
 document.getElementById("bulkSearch").addEventListener("input", renderBulkTable);
 document.getElementById("bulkDeptFilter").addEventListener("change", renderBulkTable);
 document.getElementById("btnBulkPrev").addEventListener("click", () => { if (bulkResultsPage > 1) { bulkResultsPage--; renderBulkTable(); } });
 document.getElementById("btnBulkNext").addEventListener("click", () => { bulkResultsPage++; renderBulkTable(); });
 function setExportLinks() {
-    if (!currentJobId) return;
-    document.getElementById("dlXlsx").href = `/api/bulk/jobs/${currentJobId}/export?format=xlsx`;
-    document.getElementById("dlCsv").href = `/api/bulk/jobs/${currentJobId}/export?format=csv`;
-    document.getElementById("doneJobId").textContent = "#" + currentJobId;
+    if (!currentJobToken) return;
+    document.getElementById("dlXlsx").href = `/api/bulk/jobs/${currentJobToken}/export?format=xlsx`;
+    document.getElementById("dlCsv").href = `/api/bulk/jobs/${currentJobToken}/export?format=csv`;
+    document.getElementById("doneJobId").textContent = "session " + currentJobToken.slice(0, 6) + "… (expires soon)";
 }
 document.getElementById("btnToScenario").addEventListener("click", () => { setExportLinks(); setBulkStep(4); });
 document.getElementById("btnExportNow").addEventListener("click", () => {
     setExportLinks(); setBulkStep(5);
 });
 document.getElementById("btnBackResults").addEventListener("click", () => setBulkStep(3));
+// Scenario display state — values always come from the last API response;
+// the period toggle only selects WHICH backend-provided equivalents to show.
+let lastScenario = null, scenarioView = "native";
+const SCEN_VIEW_FIELDS = {
+    native:  { cur: "current_payroll",    proj: "projected_payroll",
+               deptCur: "current",        deptProj: "projected", rowDiff: "Period_Diff" },
+    monthly: { cur: "current_monthly_payroll", proj: "projected_monthly_payroll",
+               deptCur: "current_monthly",     deptProj: "projected_monthly", rowDiff: "Monthly_Diff" },
+    annual:  { cur: "current_annual_payroll",  proj: "projected_annual_payroll",
+               deptCur: "current_annual",      deptProj: "projected_annual", rowDiff: "Annual_Diff" },
+};
+const SCEN_VIEW_LABEL = { native: "native period", monthly: "monthly", annual: "annual" };
+function renderScenario() {
+    const sc = lastScenario; if (!sc) return;
+    const f = SCEN_VIEW_FIELDS[scenarioView];
+    const period = sc.salary_period === "annual" ? "annual" : "monthly";
+    const viewLbl = scenarioView === "native" ? ` (${period})` : ` (${scenarioView})`;
+    document.getElementById("sCurLabel").textContent = "Current payroll" + viewLbl;
+    document.getElementById("sProjLabel").textContent = "Projected payroll" + viewLbl;
+    document.getElementById("sCurM").textContent = fmt(sc[f.cur]);
+    document.getElementById("sProjM").textContent = fmt(sc[f.proj]);
+    document.getElementById("sAnnual").textContent = fmt(sc.total_additional_annual_cost);
+    document.getElementById("sAvgInc").textContent = sc.avg_increment_pct + "%";
+    document.getElementById("sDeptCurH").textContent = "Current" + viewLbl;
+    document.getElementById("sDeptProjH").textContent = "Projected" + viewLbl;
+    document.getElementById("sDeptDeltaH").textContent = "Δ" + viewLbl;
+    document.getElementById("sRowCurH").textContent = "Current (" + period + ")";
+    document.getElementById("sRowRevH").textContent = "Revised (" + period + ")";
+    document.getElementById("sRowDeltaH").textContent = "Δ (" + SCEN_VIEW_LABEL[scenarioView] + ")";
+    const db = document.getElementById("sDeptBody"); db.innerHTML = "";
+    Object.entries(sc.department_impact || {}).forEach(([dep, v]) => {
+        const cur = v[f.deptCur], proj = v[f.deptProj];
+        const tr = document.createElement("tr");
+        [dep, v.employees, fmt(cur), fmt(proj),
+         cur == null || proj == null ? "—" : fmt(proj - cur)].forEach((x, i) => {
+            const td = document.createElement("td"); if (i === 0) td.className = "font-semibold"; td.textContent = x; tr.appendChild(td);
+        });
+        db.appendChild(tr);
+    });
+    const rb = document.getElementById("sRowsBody"); rb.innerHTML = "";
+    (sc.rows || []).slice(0, 200).forEach(r => {
+        const tr = document.createElement("tr");
+        const diff = r[f.rowDiff];
+        [r.EmpID ?? "—", r.Employee ?? "—", r.Department, fmt(r.Current_Salary),
+         r.Increment_Pct + "%", fmt(r.Revised_Salary),
+         diff == null ? "—" : fmt(diff)
+        ].forEach((x, i) => { const td = document.createElement("td"); if (i >= 6) td.style.color = "var(--dim)"; td.textContent = x; tr.appendChild(td); });
+        rb.appendChild(tr);
+    });
+}
+document.querySelectorAll("[data-scenview]").forEach(b => b.addEventListener("click", () => {
+    scenarioView = b.dataset.scenview;
+    document.querySelectorAll("[data-scenview]").forEach(x => x.classList.toggle("active", x === b));
+    renderScenario();
+}));
 document.getElementById("btnCalcScenario").addEventListener("click", async () => {
     let deptInc = {};
     const raw = document.getElementById("deptIncrements").value.trim();
-    if (raw) { try { deptInc = JSON.parse(raw); } catch { alert("Department overrides must be valid JSON, e.g. {\"Sales\": 12}"); return; } }
+    if (raw) { try { deptInc = JSON.parse(raw); } catch { bulkError("Department overrides must be valid JSON, e.g. {\"Sales\": 12}"); return; } }
     const budget = document.getElementById("incBudget").value;
     const cap = document.getElementById("incCap").value;
     const body = {
@@ -494,66 +701,71 @@ document.getElementById("btnCalcScenario").addEventListener("click", async () =>
         budget: budget === "" ? null : parseFloat(budget),
         cap: cap === "" ? null : parseFloat(cap),
     };
+    const btn = document.getElementById("btnCalcScenario"); btn.disabled = true;
     try {
-        const sc = await api(`/api/bulk/jobs/${currentJobId}/scenario`, { method: "POST", body: JSON.stringify(body) });
+        const sc = await api(`/api/bulk/jobs/${currentJobToken}/scenario`, { method: "POST", body: JSON.stringify(body) });
+        lastScenario = sc;
+        scenarioView = "native";
+        document.querySelectorAll("[data-scenview]").forEach(x => x.classList.toggle("active", x.dataset.scenview === "native"));
         document.getElementById("scenarioResults").classList.remove("hidden");
-        document.getElementById("sCurM").textContent = fmt(sc.current_monthly_payroll);
-        document.getElementById("sProjM").textContent = fmt(sc.projected_monthly_payroll);
-        document.getElementById("sAnnual").textContent = fmt(sc.total_additional_annual_cost);
-        document.getElementById("sCurA").textContent = fmt(sc.current_annual_payroll);
-        document.getElementById("sProjA").textContent = fmt(sc.projected_annual_payroll);
-        document.getElementById("sAvgInc").textContent = sc.avg_increment_pct + "%";
+        const note = document.getElementById("scenarioPeriodNote");
+        note.textContent = "Salary data is in " + salaryDisplayLabel(sc.salary_unit, sc.salary_period) +
+            " — 'Native period' shows the job's own unit; Monthly/Annual show backend-computed equivalents. Increment math is HR-configured arithmetic, not an ML prediction.";
+        note.classList.remove("hidden");
+        renderScenario();
         document.getElementById("budgetWarn").classList.toggle("hidden", !sc.budget_exceeded);
-        const db = document.getElementById("sDeptBody"); db.innerHTML = "";
-        Object.entries(sc.department_impact || {}).forEach(([dep, v]) => {
-            const tr = document.createElement("tr");
-            [dep, v.employees, fmt(v.current_monthly), fmt(v.projected_monthly), fmt(v.projected_monthly - v.current_monthly)].forEach((x, i) => {
-                const td = document.createElement("td"); if (i === 0) td.className = "font-semibold"; td.textContent = x; tr.appendChild(td);
-            });
-            db.appendChild(tr);
-        });
-        const rb = document.getElementById("sRowsBody"); rb.innerHTML = "";
-        (sc.rows || []).slice(0, 200).forEach(r => {
-            const tr = document.createElement("tr");
-            [r.EmpID ?? "—", r.Employee ?? "—", r.Department, fmt(r.Current_Salary),
-             r.Increment_Pct + "%", fmt(r.Revised_Salary), fmt(r.Monthly_Diff), fmt(r.Annual_Diff)
-            ].forEach((x, i) => { const td = document.createElement("td"); if (i >= 6) td.style.color = "var(--dim)"; td.textContent = x; tr.appendChild(td); });
-            rb.appendChild(tr);
-        });
         document.getElementById("btnExportScenario").disabled = false;
-    } catch (err) { alert("Scenario failed: " + err.message); }
+    } catch (err) { bulkError("Scenario failed: " + friendlyError(err)); }
+    finally { btn.disabled = false; }
 });
 document.getElementById("btnExportScenario").addEventListener("click", () => { setExportLinks(); setBulkStep(5); });
 
-// ---------- Jobs + history ----------
+// ---------- Jobs + history (browser-local IndexedDB only) ----------
 async function fetchJobs() {
+    // Bulk jobs are ephemeral server-side; only summaries persist locally.
     try {
-        const data = await api("/api/bulk/jobs");
+        const items = await LocalHistory.listBulks();
         const body = document.getElementById("jobsBody"); body.innerHTML = "";
-        document.getElementById("jobsEmpty").classList.toggle("hidden", data.items.length > 0);
-        data.items.forEach(j => {
+        document.getElementById("jobsEmpty").classList.toggle("hidden", items.length > 0);
+        items.sort((a, b) => (b.ts || 0) - (a.ts || 0)).forEach(j => {
             const tr = document.createElement("tr");
-            const cells = [`#${j.id}`, j.filename, (j.created_at || "").slice(0, 16),
-                           j.total_rows, j.valid_rows, j.invalid_rows, j.model_version];
+            const s = j.summary || {};
+            const cells = [j.filename || "upload",
+                           new Date(j.ts || 0).toISOString().slice(0, 16).replace("T", " "),
+                           j.total_rows ?? s.total_rows ?? "—",
+                           j.valid_rows ?? s.succeeded ?? "—",
+                           j.invalid_rows ?? "—",
+                           j.model_version || s.model_version || "—"];
             cells.forEach(v => { const td = document.createElement("td"); td.textContent = v; tr.appendChild(td); });
             const tdA = document.createElement("td");
-            const view = document.createElement("button"); view.className = "btn btn-ghost btn-sm"; view.textContent = "Open";
-            view.addEventListener("click", () => { switchTab("bulk"); setBulkStep(1); loadJobResults(j.id); setBulkStep(3); });
-            const dl = document.createElement("a"); dl.className = "btn btn-ghost btn-sm ml-1"; dl.textContent = "↓";
-            dl.href = `/api/bulk/jobs/${j.id}/export?format=xlsx`; dl.download = "";
-            tdA.appendChild(view); tdA.appendChild(dl); tr.appendChild(tdA);
+            const note = document.createElement("span");
+            note.className = "text-[10px]"; note.style.color = "var(--faint)";
+            note.textContent = "results expire server-side";
+            tdA.appendChild(note);
+            const del = document.createElement("button");
+            del.className = "btn btn-danger btn-sm"; del.textContent = "Delete";
+            del.addEventListener("click", async () => {
+                if (!confirm("Delete this bulk summary from this browser?")) return;
+                try { await LocalHistory.deleteBulk(j.id); fetchJobs(); loadDashboard(); }
+                catch (e) { alert("Delete failed: " + friendlyError(e)); }
+            });
+            tdA.appendChild(del); tr.appendChild(tdA);
             body.appendChild(tr);
         });
     } catch (err) { console.error("jobs:", err); }
 }
 async function fetchHistory() {
     try {
-        const data = await api(`/api/history?page=${historyPage}&page_size=${HISTORY_PAGE_SIZE}`);
-        allHistoryItems = data.items; renderHistory();
-        const totalPages = Math.max(1, Math.ceil(data.total / data.page_size));
-        document.getElementById("historyPageInfo").textContent = `Page ${data.page} of ${totalPages} · ${data.total} records`;
-        document.getElementById("btnPrevPage").disabled = data.page <= 1;
-        document.getElementById("btnNextPage").disabled = data.page >= totalPages;
+        if (!LocalHistory.isPersistent())
+            document.getElementById("historyStorageNote").classList.remove("hidden");
+        allHistoryItems = await LocalHistory.listPredictions();
+        renderHistory();
+        const totalPages = Math.max(1, Math.ceil(allHistoryItems.length / HISTORY_PAGE_SIZE));
+        historyPage = Math.min(historyPage, totalPages);
+        document.getElementById("historyPageInfo").textContent =
+            `Page ${historyPage} of ${totalPages} · ${allHistoryItems.length} records (this browser)`;
+        document.getElementById("btnPrevPage").disabled = historyPage <= 1;
+        document.getElementById("btnNextPage").disabled = historyPage >= totalPages;
     } catch (err) { console.error("history:", err); }
 }
 function renderHistory() {
@@ -561,19 +773,31 @@ function renderHistory() {
     const empty = document.getElementById("historyEmpty");
     body.innerHTML = "";
     const term = historySearchTerm.toLowerCase();
-    const items = allHistoryItems.filter(r => !term || (r.name || "").toLowerCase().includes(term));
+    const filtered = allHistoryItems
+        .filter(r => !term || (r.name || "").toLowerCase().includes(term))
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / HISTORY_PAGE_SIZE));
+    historyPage = Math.min(Math.max(1, historyPage), totalPages);
+    const items = filtered.slice((historyPage - 1) * HISTORY_PAGE_SIZE, historyPage * HISTORY_PAGE_SIZE);
+    document.getElementById("historyPageInfo").textContent =
+        `Page ${historyPage} of ${totalPages} · ${filtered.length} records (this browser)`;
+    document.getElementById("btnPrevPage").disabled = historyPage <= 1;
+    document.getElementById("btnNextPage").disabled = historyPage >= totalPages;
     if (!items.length) { empty.classList.remove("hidden"); return; }
     empty.classList.add("hidden");
-    const unit = modelSchema && modelSchema.salary_unit === "monthly_income_dataset_currency" ? "" : "₹";
+    const histUnit = modelSchema ? salaryCurrencySymbol(modelSchema.salary_unit) : "";
     items.forEach(r => {
         const tr = document.createElement("tr");
-        const cells = [r.name, unit + fmt(r.salary), null, r.kind === "simulation" ? "sim" : "prediction", (r.timestamp || "").slice(0, 16)];
+        const riskTxt = r.risk == null ? "—" : (r.risk * 100).toFixed(0) + "%";
+        const cells = [r.name, histUnit + fmt(r.salary), riskTxt,
+                       r.kind === "simulation" ? "sim" : (r.kind === "india_salary" ? "india" : "prediction"),
+                       new Date(r.ts || 0).toISOString().slice(0, 16).replace("T", " ")];
         cells.forEach((v, i) => {
             const td = document.createElement("td");
             if (i === 0) td.className = "font-semibold";
-            if (i === 2) {
+            if (i === 2 && r.risk != null) {
                 const b = document.createElement("span"); b.className = "badge " + (r.risk > 0.5 ? "badge-red" : "badge-green");
-                b.textContent = ((r.risk || 0) * 100).toFixed(0) + "%"; td.appendChild(b);
+                b.textContent = v; td.appendChild(b);
             } else if (i === 3) {
                 const b = document.createElement("span"); b.className = "badge badge-gray"; b.textContent = v; td.appendChild(b);
             } else { td.style.color = i === 0 ? "var(--text)" : "var(--dim)"; td.textContent = v; }
@@ -586,17 +810,17 @@ function renderHistory() {
     });
 }
 async function deleteRecord(id, btn) {
-    if (!confirm("Delete this record?")) return;
-    try { btn.disabled = true; await api(`/api/history/${id}`, { method: "DELETE" }); fetchHistory(); }
-    catch (e) { alert("Delete failed: " + e.message); btn.disabled = false; }
+    if (!confirm("Delete this record from this browser?")) return;
+    try { btn.disabled = true; await LocalHistory.deletePrediction(id); fetchHistory(); loadDashboard(); }
+    catch (e) { alert("Delete failed: " + friendlyError(e)); btn.disabled = false; }
 }
-document.getElementById("historySearch").addEventListener("input", e => { historySearchTerm = e.target.value; renderHistory(); });
-document.getElementById("btnPrevPage").addEventListener("click", () => { if (historyPage > 1) { historyPage--; fetchHistory(); } });
-document.getElementById("btnNextPage").addEventListener("click", () => { historyPage++; fetchHistory(); });
+document.getElementById("historySearch").addEventListener("input", e => { historySearchTerm = e.target.value; historyPage = 1; renderHistory(); });
+document.getElementById("btnPrevPage").addEventListener("click", () => { if (historyPage > 1) { historyPage--; renderHistory(); } });
+document.getElementById("btnNextPage").addEventListener("click", () => { historyPage++; renderHistory(); });
 document.getElementById("btnClearHistory").addEventListener("click", async () => {
-    if (!confirm("Permanently delete ALL prediction history?")) return;
-    try { await api("/api/history", { method: "DELETE" }); historyPage = 1; fetchHistory(); }
-    catch (e) { alert("Clear failed: " + e.message); }
+    if (!confirm("Permanently delete ALL locally stored history on this browser?")) return;
+    try { await LocalHistory.clearAll(); historyPage = 1; fetchHistory(); fetchJobs(); loadDashboard(); }
+    catch (e) { alert("Clear failed: " + friendlyError(e)); }
 });
 
 boot();

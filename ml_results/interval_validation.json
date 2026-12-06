@@ -1,136 +1,146 @@
 {
-  "holdout_n": 2235,
-  "model_coverage": 0.787,
-  "model_mean_width_inr": 1114284.0,
-  "empirical_coverage": 0.803,
-  "empirical_width_inr": 2010800.0,
-  "note": "p10/p90 quantile models; coverage on untouched 20% holdout",
+  "holdout_n": 2234,
+  "methodology": "temporal holdout (last ~20% by posted_month); quantile HistGB p10/p50/p90 + split-conformal calibration (abs nonconformity, target 80%)",
+  "target_coverage": 0.8,
+  "conformal_adjustment_inr": 308970.0,
+  "model_coverage": 0.8455684870188004,
+  "model_mean_width_inr": 1435955.0,
+  "raw_quantile_coverage": 0.572515666965085,
+  "raw_quantile_mean_width_inr": 818016.0,
+  "empirical_coverage": 0.8183,
+  "empirical_width_inr": 2600000.0,
+  "empirical_definition": "global P10/P90 of holdout targets (baseline)",
+  "note": "model_* = conformal-calibrated interval (recommended for display); raw_quantile_* = uncalibrated quantile bounds, which undercover out-of-time (see phase3_interval_calibration.json). Not a confidence interval; does not guarantee any individual's salary.",
   "coverage_by_family": {
-    "sales": {
-      "n": 328,
-      "coverage": 0.765
-    },
     "other": {
-      "n": 326,
-      "coverage": 0.81
+      "n": 460,
+      "coverage": 0.826
+    },
+    "sales": {
+      "n": 419,
+      "coverage": 0.902
     },
     "software-eng": {
-      "n": 617,
-      "coverage": 0.789
+      "n": 309,
+      "coverage": 0.816
     },
     "marketing": {
-      "n": 93,
-      "coverage": 0.839
-    },
-    "data": {
-      "n": 94,
-      "coverage": 0.787
+      "n": 157,
+      "coverage": 0.924
     },
     "finance": {
-      "n": 102,
-      "coverage": 0.784
+      "n": 119,
+      "coverage": 0.689
     },
     "design": {
-      "n": 92,
-      "coverage": 0.815
-    },
-    "customer-service": {
-      "n": 69,
-      "coverage": 0.841
-    },
-    "manufacturing": {
-      "n": 73,
-      "coverage": 0.822
+      "n": 101,
+      "coverage": 0.881
     },
     "hr": {
-      "n": 77,
-      "coverage": 0.74
+      "n": 97,
+      "coverage": 0.897
+    },
+    "customer-service": {
+      "n": 89,
+      "coverage": 0.978
+    },
+    "manufacturing": {
+      "n": 88,
+      "coverage": 0.909
+    },
+    "data": {
+      "n": 61,
+      "coverage": 0.803
     },
     "admin": {
-      "n": 58,
-      "coverage": 0.741
+      "n": 51,
+      "coverage": 0.941
     }
   },
   "coverage_by_city_top": {
     "Bengaluru": {
-      "n": 549,
-      "coverage": 0.785
-    },
-    "Hyderabad": {
-      "n": 271,
-      "coverage": 0.779
-    },
-    "Pune": {
-      "n": 174,
-      "coverage": 0.782
+      "n": 472,
+      "coverage": 0.831
     },
     "Mumbai": {
-      "n": 241,
-      "coverage": 0.755
+      "n": 270,
+      "coverage": 0.781
+    },
+    "Hyderabad": {
+      "n": 210,
+      "coverage": 0.8
+    },
+    "Delhi": {
+      "n": 157,
+      "coverage": 0.924
     },
     "Ahmedabad": {
-      "n": 101,
-      "coverage": 0.851
+      "n": 138,
+      "coverage": 0.906
+    },
+    "Pune": {
+      "n": 130,
+      "coverage": 0.815
     },
     "Gurugram": {
-      "n": 153,
-      "coverage": 0.843
+      "n": 121,
+      "coverage": 0.727
     },
     "Chennai": {
-      "n": 135,
-      "coverage": 0.77
+      "n": 108,
+      "coverage": 0.824
     }
   },
   "coverage_by_exp_band": {
-    "2-3 yrs": {
-      "n": 631,
-      "coverage": 0.77
+    "0-1 yrs": {
+      "n": 1106,
+      "coverage": 0.966
     },
-    "11-15 yrs": {
-      "n": 71,
-      "coverage": 0.761
+    "2-3 yrs": {
+      "n": 415,
+      "coverage": 0.87
     },
     "4-6 yrs": {
-      "n": 615,
-      "coverage": 0.795
-    },
-    "0-1 yrs": {
-      "n": 564,
-      "coverage": 0.794
+      "n": 375,
+      "coverage": 0.755
     },
     "7-10 yrs": {
-      "n": 342,
-      "coverage": 0.801
+      "n": 260,
+      "coverage": 0.565
+    },
+    "11-15 yrs": {
+      "n": 59,
+      "coverage": 0.339
     }
   },
   "coverage_by_seniority": {
-    "mid": {
-      "n": 659,
-      "coverage": 0.771
-    },
-    "lead": {
-      "n": 213,
-      "coverage": 0.789
-    },
-    "senior": {
-      "n": 435,
-      "coverage": 0.821
-    },
     "entry": {
-      "n": 420,
-      "coverage": 0.8
+      "n": 680,
+      "coverage": 0.95
     },
-    "manager": {
-      "n": 315,
-      "coverage": 0.768
+    "mid": {
+      "n": 437,
+      "coverage": 0.854
     },
     "intern": {
-      "n": 101,
-      "coverage": 0.822
+      "n": 351,
+      "coverage": 0.989
+    },
+    "manager": {
+      "n": 310,
+      "coverage": 0.742
+    },
+    "senior": {
+      "n": 252,
+      "coverage": 0.718
+    },
+    "lead": {
+      "n": 130,
+      "coverage": 0.669
     },
     "director": {
-      "n": 68,
-      "coverage": 0.691
+      "n": 52,
+      "coverage": 0.365
     }
   }
 }

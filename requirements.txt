@@ -7,3 +7,7 @@ numpy==2.5.5
 joblib==1.6.0
 shap==0.54.1
 openpyxl==3.1.5
+alembic==1.16.4
+# Production PostgreSQL driver (only needed when ESPS_DATABASE_URL is postgres)
+psycopg[binary]==3.2.13
+gunicorn==23.0.0

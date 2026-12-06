@@ -30,8 +30,15 @@ def test_rate_limiter_db(client, app):
 def v2_client(tmp_path, monkeypatch):
     monkeypatch.setenv("ESPS_DB_PATH", str(tmp_path/"v2.db"))
     monkeypatch.setenv("ESPS_MODEL_VERSION", "v2-ibm")
+    monkeypatch.setenv("ADMIN_USERNAME", "admin")
+    monkeypatch.setenv("ADMIN_PASSWORD", "test-admin-password-123")
     from app import create_app
-    return create_app(testing=True).test_client()
+    from conftest import AuthClient, login
+    application = create_app(testing=True)
+    application.test_client_class = AuthClient
+    c = application.test_client()
+    assert login(c).status_code == 200
+    return c
 
 def test_v2_info(v2_client):
     b = v2_client.get("/api/model").get_json()

@@ -1,0 +1,40 @@
+{
+  "dataset": "employee_attrition_data (synthetic, 1000 rows)",
+  "split": "80/20 random seed 42; encoders+scaler fit on train only",
+  "features": [
+    "Age",
+    "Gender",
+    "Department",
+    "Job_Title",
+    "Experience",
+    "Satisfaction",
+    "Hours",
+    "Promotion"
+  ],
+  "results": {
+    "GradientBoosting(deployed-config)": {
+      "mae": 18920.08,
+      "rmse": 22605.12,
+      "r2": -0.1516,
+      "medae": 17076.1,
+      "mean_salary": 65393.33,
+      "note": "holdout R2 ~ 0 means the model explains nothing beyond the mean \u2014 synthetic features carry ~no salary signal."
+    },
+    "RandomForest": {
+      "mae": 18453.04,
+      "rmse": 21540.76,
+      "r2": -0.0457,
+      "medae": 17354.99,
+      "mean_salary": 65393.33,
+      "note": "holdout R2 ~ 0 means the model explains nothing beyond the mean \u2014 synthetic features carry ~no salary signal."
+    },
+    "median_baseline": {
+      "mae": 18444.17,
+      "rmse": 21098.37,
+      "r2": -0.0032,
+      "medae": 19076.0,
+      "mean_salary": 65393.33,
+      "note": "holdout R2 ~ 0 means the model explains nothing beyond the mean \u2014 synthetic features carry ~no salary signal."
+    }
+  }
+}

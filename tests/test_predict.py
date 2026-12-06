@@ -2,16 +2,16 @@ from conftest import VALID_PAYLOAD, make_prediction
 
 
 def test_predict_success(client, app):
-    before = __import__('conftest').count_history(app)
     resp = client.post("/api/predict", json=VALID_PAYLOAD)
     assert resp.status_code == 200
     body = resp.get_json()
     assert 0 <= body["risk"] <= 1 and body["salary"] > 0
     assert len(body["feat_imp"]) == 8
-    assert __import__('conftest').count_history(app) == before + 1
+    # anonymous: nothing is persisted server-side
+    assert __import__('conftest').count_history(app) == 0
 
 
-def test_predict_simulate_no_persist(client, app):
+def test_predict_simulate_flag_accepted(client, app):
     from conftest import count_history
     before = count_history(app)
     resp = client.post("/api/predict", json={**VALID_PAYLOAD, "simulate": True})

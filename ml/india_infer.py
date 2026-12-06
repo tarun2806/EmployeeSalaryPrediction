@@ -15,8 +15,10 @@ from ml import india_pipeline as ip
 
 BASE = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE / "models" / "india_candidate"
-TAXONOMY_CSV = ip.PROCESSED / "job_taxonomy.csv"
-CLEAN_CSV = ip.PROCESSED / "india_salary_clean.csv"
+# Inference reads the FROZEN artifact copy inside models/ (checksum-covered
+# by models/SHA256SUMS), not the mutable pipeline output in data/processed/.
+TAXONOMY_CSV = MODEL_DIR / "job_taxonomy.csv"
+CLEAN_CSV = ip.PROCESSED / "india_salary_clean.csv"  # audit/reference only
 
 _cache = {}
 
@@ -37,10 +39,13 @@ def _load():
             alias_map[ip._norm_text(a)] = r["canonical_title"]
     # persisted preprocessing artifact (immutable; not recomputed from mutable CSVs)
     pre = json.loads((MODEL_DIR / "preprocess.json").read_text())
+    cal_path = MODEL_DIR / "calibration.json"
+    calibration = json.loads(cal_path.read_text()) if cal_path.exists() else None
     top_cities = set(pre["top_cities"])
     top_inds = set(pre["top_industries"])
     title_info = tax.set_index("canonical_title")[["job_family", "department", "seniority", "observations", "supported"]].to_dict("index")
     _cache.update(models=models, meta=meta, alias_map=alias_map, preprocess=pre,
+                  calibration=calibration,
                   top_cities=top_cities, top_inds=top_inds, title_info=title_info,
                   tax=tax)
     return _cache
@@ -107,8 +112,13 @@ def predict_salary(job_title, experience_years=None, city=None, seniority=None,
     q10 = float(c["models"][0.1].predict(row)[0])
     q50 = float(c["models"][0.5].predict(row)[0])
     q90 = float(c["models"][0.9].predict(row)[0])
-    # keep monotonic
-    lo, hi = min(q10, q50), max(q50, q90)
+    # split-conformal widening (Phase 3): raw quantile bounds under-cover
+    # out-of-time (~57% vs 80% target); calibration.json holds the honest
+    # nonconformity quantile measured on a temporal holdout.
+    cal = c.get("calibration") or {}
+    d = float(cal.get("adjustment_inr") or 0.0)
+    lo, hi = min(q10 - d, q50), max(q50, q90 + d)
+    lo = max(lo, 0.0)
     obs = int(info.get("observations", 0))
     support = ("high" if obs >= 50 else "medium" if obs >= ip.MIN_TITLE_SUPPORT else "low")
     return {
@@ -125,7 +135,7 @@ def predict_salary(job_title, experience_years=None, city=None, seniority=None,
         "industry_bucket": industry_bucket,
         "market_observations": obs,
         "support_level": support,
-        "range_note": "p10-p90 quantile estimates from gradient-boosted quantile models; not a confidence interval.",
+        "range_note": "p10-p90 quantile estimates with split-conformal calibration (target ~80% coverage, measured 84.6% on temporal holdout); not a confidence interval.",
         "disclaimer": "Market benchmark estimate for the Indian job market sample — not a guaranteed offer or HR decision.",
     }
 

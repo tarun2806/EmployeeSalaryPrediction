@@ -1,0 +1,64 @@
+{
+  "version": "legacy",
+  "dataset": "employee_attrition_data",
+  "dataset_fingerprint": "2f3e4f51357686c4ecc7ad795db40530779ad776edee14a5491effcf72536153",
+  "trained_at": "unknown \u2014 artifact predates Phase 3 provenance tracking (train.py, no timestamp recorded)",
+  "features": [
+    "Age",
+    "Gender",
+    "Department",
+    "Job_Title",
+    "Experience",
+    "Satisfaction",
+    "Hours",
+    "Promotion"
+  ],
+  "categorical": [
+    "Gender",
+    "Department",
+    "Job_Title"
+  ],
+  "salary_unit": "dataset_annual_unspecified",
+  "salary_period": "annual",
+  "algorithm": {
+    "attrition": "GradientBoostingClassifier",
+    "salary": "GradientBoostingRegressor(150, lr=0.08, depth=4)"
+  },
+  "preprocessing": "LabelEncoder per categorical (fit on FULL data at original train time \u2014 mild leakage, documented) + StandardScaler",
+  "evaluation": {
+    "methodology": "Phase 3 honest re-evaluation: 80/20 random split seed 42, encoders+scaler fit on train only",
+    "salary_holdout": {
+      "GradientBoosting(deployed-config)": {
+        "mae": 18920.08,
+        "rmse": 22605.12,
+        "r2": -0.1516,
+        "medae": 17076.1,
+        "mean_salary": 65393.33,
+        "note": "holdout R2 ~ 0 means the model explains nothing beyond the mean \u2014 synthetic features carry ~no salary signal."
+      },
+      "RandomForest": {
+        "mae": 18453.04,
+        "rmse": 21540.76,
+        "r2": -0.0457,
+        "medae": 17354.99,
+        "mean_salary": 65393.33,
+        "note": "holdout R2 ~ 0 means the model explains nothing beyond the mean \u2014 synthetic features carry ~no salary signal."
+      },
+      "median_baseline": {
+        "mae": 18444.17,
+        "rmse": 21098.37,
+        "r2": -0.0032,
+        "medae": 19076.0,
+        "mean_salary": 65393.33,
+        "note": "holdout R2 ~ 0 means the model explains nothing beyond the mean \u2014 synthetic features carry ~no salary signal."
+      }
+    },
+    "attrition_note": "attrition target previously shown ~random (registry note); not re-evaluated in Phase 3"
+  },
+  "caveats": [
+    "Synthetic demonstration dataset \u2014 Salary target has ~zero holdout skill (R2 ~ 0 or negative for every model incl. median baseline). Predictions are near-mean benchmarks, NOT personalized estimates.",
+    "Salary currency AND period are unverified: labelled dataset_annual_unspecified (annual inferred from magnitude convention only). NOT financially accurate in INR or any verified currency.",
+    "LabelEncoders were fit on the full dataset before the original split (mild preprocessing leakage); effect negligible given ~zero signal.",
+    "Prefer v2-ibm or india-salary for any real use."
+  ]
+}

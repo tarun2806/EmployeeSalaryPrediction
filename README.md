@@ -11,7 +11,7 @@ This application is a cutting-edge HR tool designed to help organizations predic
 - **👤 Employee Prediction**: Real-time analysis of individual employees to determine their risk of leaving and their fair market salary based on experience and performance.
 - **📊 Team Analysis**: Bulk assessment mode where you can upload a company-wide CSV to generate risk heatmaps and identifying systemic stability issues.
 - **🧪 Prediction Simulator**: A "What-If" lab that allows HR managers to simulate how specific changes (e.g., salary boosts or satisfaction improvements) directly impact retention risk.
-- **📜 Past Predictions**: Persistent audit logs backed by a local database to track and review all previous strategic assessments.
+- **📜 Past Predictions**: Browser-local history (IndexedDB) — private to each visitor, never stored on the server.
 
 ---
 
@@ -43,6 +43,21 @@ The application uses two specialized models trained on historical workforce data
 3.  **Interpretability**: The tool provides real-time "Decision Drivers" charts, showing exactly why the AI arrived at a specific result.
 
 ---
+
+## 🔐 Public Access & Security
+
+All prediction features are **free and public** — no login, registration, or accounts. Security is enforced at the application level:
+
+- **Anonymous bulk jobs**: uploads are processed ephemerally behind unguessable, expiring `job_token`s (SHA-256-hashed at rest, 30-min TTL). There is no public job listing; other visitors' data cannot be enumerated or accessed.
+- **Browser-local history**: prediction and bulk *summaries* persist only in the visitor's IndexedDB (`static/history.js`). Uploaded spreadsheets and per-employee rows are never retained server-side.
+- **Upload guards**: 5 MB / 5,000-row / 100-column / 2,000-char-cell limits, magic-byte checks, XLSX zip-bomb protection, concurrency cap (503 when saturated).
+- **Abuse protection**: DB-backed per-IP and per-endpoint rate limits (429 + `Retry-After`), global API bucket, admin login lockout.
+- **Web hardening**: strict CSP/security headers, explicit CORS origins, `X-Request-ID` tracing, NaN/Infinity and type validation, formula-injection-safe exports.
+- **Model integrity**: `models/SHA256SUMS` verifies every artifact before `joblib.load`.
+
+An **admin surface** (`/api/auth`, `/api/org`, `/api/admin`, `/api/audit`) exists separately behind session auth + RBAC for operators only — it is unreachable without credentials. Set `ADMIN_USERNAME`/`ADMIN_PASSWORD` before first run to seed the initial `SUPER_ADMIN`; see `.env.example` for all `ESPS_*` settings.
+
+**Security documentation**: [`docs/security/`](docs/security/) — architecture, findings register, API/upload security, privacy requirements, Cloudflare recommendations, incident response, and test report.
 
 ## 📦 Project Structure
 

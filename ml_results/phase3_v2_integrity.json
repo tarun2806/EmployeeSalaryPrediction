@@ -1,0 +1,16 @@
+{
+  "ibm_duplicate_feature_rows": 55,
+  "ibm_missing_values": 0,
+  "unseen_category_behavior": "raises ValueError (guarded upstream by category validation)",
+  "deployed_v2_artifact_hashes": {
+    "attr_model.pkl": "e664cbc99f4edb5fb50f5993502ba613ebd6d69456924d229a737da98c1553f8",
+    "attr_scaler.pkl": "065afa09b1cabc7ba4441f9b29ad289c1ff4d96a4805b020738d5bc948da29e4",
+    "le_dept.pkl": "1b991ff660db4dd2ee40c292f4c848e873aee41ddc64a82f1c9af42a23ab3449",
+    "le_gender.pkl": "3329777fcd37989b7ee8362bd23734fb29800e34f39d16a27cbb7b59c9ce0356",
+    "le_title.pkl": "610d2da2542b27596e2a32b7ec925fdf1ebcfe736455aaab17f4d9c3e6ac0b4e",
+    "sal_model.pkl": "ccab66f6e4a6106471d417998174c44e8ecf65e81dc0a65a0bbdf1feb99cba48",
+    "sal_scaler.pkl": "065afa09b1cabc7ba4441f9b29ad289c1ff4d96a4805b020738d5bc948da29e4"
+  },
+  "registry_active": "v2-ibm",
+  "note": "IBM rows have no employee IDs \u2014 group leakage cannot be fully ruled out, but rows are independent job records."
+}

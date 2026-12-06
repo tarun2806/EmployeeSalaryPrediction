@@ -29,6 +29,10 @@ SALARY_FLOOR_INR = 50_000       # below = almost certainly monthly or erroneous
 MIN_TITLE_SUPPORT = 5           # titles with fewer obs are "unsupported"
 TOP_CITIES = 40
 TOP_INDUSTRIES = 15
+EXP_BAND_MID_YEARS = {"0-1 yrs": 0.5, "2-3 yrs": 2.5, "4-6 yrs": 5.0,
+                      "7-10 yrs": 8.5, "11-15 yrs": 13.0, "16+ yrs": 18.0}
+SENIORITY_LEVELS = ["entry", "mid", "senior", "lead", "manager",
+                    "director", "executive", "intern", "unknown"]
 
 
 def sha256(path):
@@ -107,9 +111,7 @@ def clean_india(df):
     clean["industry_norm"] = clean["industry_category"].fillna("Unknown").astype(str).str.strip()
     clean["role_family_norm"] = clean["role_family"].astype(str).str.strip().str.lower()
     clean["seniority_norm"] = clean["seniority"].fillna("unknown").astype(str).str.strip().str.lower()
-    clean["exp_mid_years"] = clean["experience_band"].map({
-        "0-1 yrs": 0.5, "2-3 yrs": 2.5, "4-6 yrs": 5.0,
-        "7-10 yrs": 8.5, "11-15 yrs": 13.0, "16+ yrs": 18.0}).fillna(3.0)
+    clean["exp_mid_years"] = clean["experience_band"].map(EXP_BAND_MID_YEARS).fillna(3.0)
     clean["posted_year"] = clean["posted_month"].dt.year
 
     # --- duplicate detection: exact dupes on natural key + near-dupes on
@@ -195,6 +197,7 @@ def engineer_features(clean, taxonomy=None):
         "industry": d["industry_norm"], "seniority": d["seniority_norm"],
         "exp_band": d["experience_band"], "year": d["posted_year"],
         "salary_iqr_outlier": d["salary_iqr_outlier"],
+        "posted_month": d["posted_month"],
     }
     return X, y, groups, d
 
@@ -203,18 +206,47 @@ def engineer_features(clean, taxonomy=None):
 
 def _metrics(y_true, y_pred):
     from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score, median_absolute_error
+    y_true = np.asarray(y_true, dtype=float)
+    y_pred = np.asarray(y_pred, dtype=float)
+    if y_true.size == 0 or y_pred.size == 0:
+        return {"mae": None, "rmse": None, "r2": None, "medae": None,
+                "mean_abs_pct_err": None, "n": 0}
     return {
         "mae": round(float(mean_absolute_error(y_true, y_pred)), 2),
         "rmse": round(float(mean_squared_error(y_true, y_pred) ** 0.5), 2),
         "r2": round(float(r2_score(y_true, y_pred)), 4),
         "medae": round(float(median_absolute_error(y_true, y_pred)), 2),
         "mean_abs_pct_err": round(float(np.mean(np.abs((y_true - y_pred) / np.maximum(y_true, 1)))), 4),
+        "n": int(y_true.size),
     }
 
 
-def evaluate_models(X, y, groups, out_json=RESULTS / "india_model_comparison.json"):
+def _rebucket_train_only(X, groups, tr_idx):
+    """Recompute city_bucket/industry_bucket using TOP-N lists fit on the
+    TRAIN rows' raw city/industry values only. Prevents feature-selection
+    leakage: the held-out rows must not influence category bucketing.
+    Returns a new frame; input is not mutated."""
+    X2 = X.copy()
+    for col, raw_key, topn in (("city_bucket", "city", TOP_CITIES),
+                               ("industry_bucket", "industry", TOP_INDUSTRIES)):
+        raw = groups[raw_key]
+        tops = raw.iloc[tr_idx].value_counts().head(topn).index
+        X2[col] = raw.where(raw.isin(tops), "Other").to_numpy()
+    return X2
+
+
+def evaluate_models(X, y, groups, out_json=RESULTS / "india_model_comparison.json",
+                    split="time"):
     """Median baseline + linear + tree models. Categorical -> ordinal for linear,
-    native for HistGB. 5-fold CV on train split; untouched 20% holdout."""
+    native for HistGB. 5-fold CV on train split; untouched holdout.
+
+    split="time" (default, Phase 3): chronological holdout — the test set is
+    the LAST ~20% of postings by posted_month, so the model never sees future
+    salary levels when predicting the past. The dataset has reliable
+    posted_month timestamps (2024-01..2026-06), so a temporal split is the
+    defensible methodology; random splits leak temporal drift.
+    split="random": legacy 80/20 random split (kept for reproducibility
+    comparisons only)."""
     from sklearn.compose import ColumnTransformer
     from sklearn.ensemble import (ExtraTreesRegressor, GradientBoostingRegressor,
                                   HistGradientBoostingRegressor, RandomForestRegressor)
@@ -228,7 +260,23 @@ def evaluate_models(X, y, groups, out_json=RESULTS / "india_model_comparison.jso
     RESULTS.mkdir(parents=True, exist_ok=True)
 
     idx = np.arange(len(y))
-    tr_idx, te_idx = train_test_split(idx, test_size=0.2, random_state=RANDOM_STATE)
+    if split == "time":
+        pm = pd.to_datetime(groups["posted_month"])
+        order = np.argsort(pm.to_numpy(), kind="stable")
+        n_test = max(1, int(round(len(y) * 0.2)))
+        te_idx = np.sort(order[-n_test:])
+        tr_idx = np.sort(order[:-n_test])
+        split_desc = ("chronological: train = earliest ~80% by posted_month, "
+                      "test = latest ~20% (no future->past leakage)")
+        test_months = sorted(pm.iloc[te_idx].dt.to_period("M").astype(str).unique().tolist())
+        train_months = sorted(pm.iloc[tr_idx].dt.to_period("M").astype(str).unique().tolist())
+    else:
+        tr_idx, te_idx = train_test_split(idx, test_size=0.2, random_state=RANDOM_STATE)
+        split_desc = "80/20 random, seed 42 (legacy; leaks temporal ordering)"
+        test_months = train_months = None
+
+    # Leak-free bucketing: category tops are fit on TRAIN rows only.
+    X = _rebucket_train_only(X, groups, tr_idx)
     Xtr, Xte, ytr, yte = X.iloc[tr_idx], X.iloc[te_idx], y.iloc[tr_idx], y.iloc[te_idx]
 
     cat_pipe = ColumnTransformer([("cat", Pipeline([
@@ -290,7 +338,10 @@ def evaluate_models(X, y, groups, out_json=RESULTS / "india_model_comparison.jso
     out = {
         "dataset": "india_salary_benchmarks_2026_sample.csv",
         "target": "salary_mid_inr (annual INR)",
-        "split": "80/20 random, seed 42; 5-fold CV on train",
+        "split": split_desc,
+        "split_strategy": split,
+        "train_months": train_months, "test_months": test_months,
+        "bucket_fit": "train_only (city/industry top-N recomputed on train split)",
         "n_train": int(len(ytr)), "n_test": int(len(yte)),
         "features": FEATURE_COLS,
         "categorical": CATEGORICAL,
@@ -308,6 +359,30 @@ def _subgroup_errors(y_true, y_pred, keys, min_n=30):
         if len(g) >= min_n:
             out[str(k)] = {"n": int(len(g)), "mae": round(float(np.mean(np.abs(g.yt - g.yp))), 0)}
     return out
+
+
+def write_preprocess_artifact(clean, tax, out_dir=BASE / "models" / "india_candidate",
+                              taxonomy_csv=PROCESSED / "job_taxonomy.csv"):
+    """Persist the inference-time preprocessing contract (Phase 3 reproducibility).
+
+    Deterministic: top-N city/industry buckets and category maps are derived from
+    the cleaned frame; fingerprints pin the exact dataset + taxonomy versions the
+    buckets were computed from. Inference (india_infer) reads ONLY this artifact —
+    it never re-derives buckets from mutable CSVs."""
+    d = clean
+    pre = {
+        "top_cities": d["city_norm"].value_counts().head(TOP_CITIES).index.tolist(),
+        "top_industries": d["industry_norm"].value_counts().head(TOP_INDUSTRIES).index.tolist(),
+        "feature_cols": FEATURE_COLS,
+        "categorical": CATEGORICAL,
+        "exp_band_map": EXP_BAND_MID_YEARS,
+        "seniority_levels": SENIORITY_LEVELS,
+        "dataset_fingerprint": sha256(INDIA_CSV),
+        "taxonomy_fingerprint": sha256(taxonomy_csv),
+    }
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "preprocess.json").write_text(json.dumps(pre, indent=2) + "\n")
+    return pre
 
 
 # ------------------------------------------------------------------ range model
@@ -382,6 +457,7 @@ def run_all():
     X, y, groups, prepared = engineer_features(clean, tax)
     comp = evaluate_models(X, y, groups)
     train_range_models(X, y)
+    write_preprocess_artifact(clean, tax)
 
     print(f"clean={len(clean)} rejected={len(rejected)} titles={len(tax)} "
           f"supported={int(tax.supported.sum())}")
