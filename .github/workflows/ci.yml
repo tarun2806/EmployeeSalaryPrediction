@@ -1,0 +1,82 @@
+name: ci
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Import / syntax check
+        run: python -c "import app, db_models, salary_utils; import ml.india_infer, ml.india_pipeline"
+
+      - name: Model artifact integrity
+        run: python scripts/verify_artifacts.py models
+
+      - name: Migration validation (fresh SQLite)
+        run: |
+          python - <<'PY'
+          import os, tempfile
+          os.environ["ESPS_DB_PATH"] = os.path.join(tempfile.mkdtemp(), "ci.db")
+          os.environ["ESPS_MODEL_VERSION"] = "legacy"
+          os.environ["ESPS_SECRET_KEY"] = "ci"
+          from app import create_app, db
+          from sqlalchemy import text
+          app = create_app(testing=True)
+          with app.app_context():
+              rev = db.session.execute(text("SELECT version_num FROM alembic_version")).scalar()
+              assert rev == "0003_window_end", rev
+          print("migration head OK:", rev)
+          PY
+
+      - name: Full test suite
+        run: python -m pytest tests/ -q
+
+  postgres-tests:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: pgci
+          POSTGRES_DB: esps_ci
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      ESPS_DATABASE_URL: postgresql+psycopg://postgres:pgci@127.0.0.1:5432/esps_ci
+      ESPS_MODEL_VERSION: legacy
+      ESPS_SECRET_KEY: ci-secret
+      ESPS_ADMIN_USER: admin
+      ESPS_ADMIN_PASSWORD: CiAdmin!234
+      ESPS_ADMIN_EMAIL: ci@example.com
+      ESPS_PG_ADMIN_URL: postgresql+psycopg://postgres:pgci@127.0.0.1:5432/postgres
+      ESPS_PG_URL: postgresql+psycopg://postgres:pgci@127.0.0.1:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+      - name: PostgreSQL compatibility checks
+        run: python e2e/pg_compat.py
