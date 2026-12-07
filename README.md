@@ -1,93 +1,89 @@
 # Employee Salary Prediction System
 
-**Employee Salary Prediction System**
+**[🚀 Live Demo](https://employeesalaryprediction-delta.vercel.app/)** (India-model deployment — see Deployment notes)
 
-This application is a cutting-edge HR tool designed to help organizations predict **Employee Attrition Risk** and determine **Optimal Market Salaries**. Combining machine learning with a premium user interface, it provides actionable insights for talent retention and resource management.
+A multi-model HR decision-support web app: individual salary benchmarks,
+company-wide **bulk salary planning**, and **increment-scenario** modelling —
+with a versioned model registry, strong public-API security, and a
+privacy-preserving browser-local history.
 
----
+## Features
 
-## 🚀 Key Features
+- **Individual Prediction** — salary estimate + interval for one employee
+  (period-aware display: monthly/annual, dataset currency).
+- **Bulk Salary Planning** — 5-step workflow: template download → upload
+  (CSV/XLSX, ≤5,000 rows) → validate → process → scenario → export.
+- **Increment Scenarios** — what-if raise modelling per department/employee.
+- **Prediction History** — browser-local only (IndexedDB); private per
+  visitor, never stored server-side; works without JavaScript via an
+  in-memory fallback.
+- **Model Transparency** — active version, dataset, interval methodology,
+  limitations shown in-app; artifacts checksum-verified at load.
 
-- **👤 Employee Prediction**: Real-time analysis of individual employees to determine their risk of leaving and their fair market salary based on experience and performance.
-- **📊 Team Analysis**: Bulk assessment mode where you can upload a company-wide CSV to generate risk heatmaps and identifying systemic stability issues.
-- **🧪 Prediction Simulator**: A "What-If" lab that allows HR managers to simulate how specific changes (e.g., salary boosts or satisfaction improvements) directly impact retention risk.
-- **📜 Past Predictions**: Browser-local history (IndexedDB) — private to each visitor, never stored on the server.
+## Models (versioned registry — `models/registry.json`)
 
----
+| Version | Kind | Notes |
+|---|---|---|
+| `legacy` | attrition risk + salary | original synthetic-data baseline (demo) |
+| `v2-ibm` | attrition risk + salary | IBM HR Analytics sample (active default) |
+| `india-salary` | salary only (annual INR) | Indian job-market quantile model |
 
-## 🛠️ Technology Stack
+Switch with `ESPS_MODEL_VERSION` or the registry `active` field. Every
+artifact is covered by `models/SHA256SUMS` (fail-closed verification;
+optional Ed25519 detached signature — see
+`docs/phase-6/MODEL_ARTIFACT_SIGNING.md`).
 
-- **Core**: Python 3.14
-- **Backend / API**: Flask & Flask-SQLAlchemy
-- **Frontend**: Vanilla Javascript, HTML, TailwindCSS (Advanced Glassmorphism UI)
-- **Machine Learning**: 
-  - `Scikit-learn` (Gradient Boosting Classifier & Regressor)
-  - `Joblib` (Model Serialization)
-- **Data Engineering**: 
-  - `Pandas` & `NumPy` (Preprocessing & Feature Scaling)
-- **Visualizations**: 
-  - `Chart.js` (Interactive Dashboard & Importance Charts)
-- **Database**: 
-  - `SQLite` with `flask-sqlalchemy` (Persistent History Logging)
-- **Deployment**: 
-  - `Vercel` Ready
+## Tech stack
 
----
+- **Backend:** Flask 3.1, Flask-SQLAlchemy, Alembic migrations
+  (SQLite dev / PostgreSQL prod), gunicorn (`gunicorn.conf.py`)
+- **ML:** scikit-learn, joblib, pandas, NumPy, SHAP (attrition explanations)
+- **Frontend:** server-rendered Jinja + vanilla JS (no framework),
+  TailwindCSS CDN, Chart.js, IndexedDB history
+- **Security:** anonymous public APIs with token-gated ephemeral bulk jobs,
+  atomic DB rate limiting, admin auth + RBAC + CSRF, upload/zip-bomb guards,
+  CSP/security headers, model artifact integrity
+- **Testing:** pytest (232 tests), Playwright E2E (20 checks),
+  IndexedDB isolation (11), PostgreSQL 16 compat harness (14)
+- **CI:** GitHub Actions — backend+Postgres tests, Playwright, Bandit,
+  pip-audit, Gitleaks, artifact verification
 
-## 🔍 The Machine Learning Approach
+## Quick start
 
-The application uses two specialized models trained on historical workforce datasets:
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env          # fill in secrets
+python app.py                 # dev server on 127.0.0.1:5000
+python app.py sweep           # one-shot bounded cleanup (scheduler target)
+```
 
-1.  **Attrition Model**: A **Gradient Boosting Classifier** that analyzes factors like satisfaction score, work hours, and tenure to predict the probability of a resignation.
-2.  **Salary Model**: A **Gradient Boosting Regressor** that calculates a competitive market salary amount based on the employee's role, experience, and department.
-3.  **Interpretability**: The tool provides real-time "Decision Drivers" charts, showing exactly why the AI arrived at a specific result.
+Production: see `docs/phase-6/PRODUCTION_DEPLOYMENT_GUIDE.md` — persistent
+WSGI host (gunicorn) + PostgreSQL is the recommended target; `vercel.json`
+exists for serverless/demo deployments with documented limitations
+(ephemeral `/tmp` SQLite, per-instance model warmup).
 
----
+## Repository layout
 
-## 🔐 Public Access & Security
+```
+app.py wsgi.py gunicorn.conf.py alembic.ini
+ml/            training, evaluation, inference, pipelines, signing
+models/        versioned artifacts + registry.json + SHA256SUMS
+migrations/    Alembic revisions (head: 0003_window_end)
+data/          raw / processed / synthetic datasets
+templates/ static/   Jinja UI + vanilla JS/CSS/assets
+tests/         pytest suite (232)
+e2e/           Playwright suites + pg_compat + benchmarks
+scripts/       verify_artifacts.py
+docs/          phase-2..6 reports, security/, architecture/, deployment/
+.github/       CI/CD workflows
+```
 
-All prediction features are **free and public** — no login, registration, or accounts. Security is enforced at the application level:
+## Documentation
 
-- **Anonymous bulk jobs**: uploads are processed ephemerally behind unguessable, expiring `job_token`s (SHA-256-hashed at rest, 30-min TTL). There is no public job listing; other visitors' data cannot be enumerated or accessed.
-- **Browser-local history**: prediction and bulk *summaries* persist only in the visitor's IndexedDB (`static/history.js`). Uploaded spreadsheets and per-employee rows are never retained server-side.
-- **Upload guards**: 5 MB / 5,000-row / 100-column / 2,000-char-cell limits, magic-byte checks, XLSX zip-bomb protection, concurrency cap (503 when saturated).
-- **Abuse protection**: DB-backed per-IP and per-endpoint rate limits (429 + `Retry-After`), global API bucket, admin login lockout.
-- **Web hardening**: strict CSP/security headers, explicit CORS origins, `X-Request-ID` tracing, NaN/Infinity and type validation, formula-injection-safe exports.
-- **Model integrity**: `models/SHA256SUMS` verifies every artifact before `joblib.load`.
-
-An **admin surface** (`/api/auth`, `/api/org`, `/api/admin`, `/api/audit`) exists separately behind session auth + RBAC for operators only — it is unreachable without credentials. Set `ADMIN_USERNAME`/`ADMIN_PASSWORD` before first run to seed the initial `SUPER_ADMIN`; see `.env.example` for all `ESPS_*` settings.
-
-**Security documentation**: [`docs/security/`](docs/security/) — architecture, findings register, API/upload security, privacy requirements, Cloudflare recommendations, incident response, and test report.
-
-## 📦 Project Structure
-
-- `app.py`: Main Flask application and API endpoints.
-- `train.py`: The background script for model training and pipeline building.
-- `models/`: Directory containing the serialized AI brains of the project (`attr_model.pkl`, `sal_model.pkl`, encoders, scalers).
-- `templates/` & `static/`: Frontend HTML, CSS, and JS files.
-- `employee_attrition_data.csv`: Source dataset for analysis.
-- `vercel.json`: Configuration for cloud deployment.
-
----
-
-## 💻 Local Setup & Running
-
-1.  **Clone the Repository**:
-    ```bash
-    git clone https://github.com/tarun2806/EmployeeSalaryPrediction.git
-    cd EmployeeSalaryPrediction
-    ```
-
-2.  **Install Dependencies**:
-    ```bash
-    pip install -r requirements.txt
-    ```
-
-3.  **Run the Predictor**:
-    ```bash
-    python app.py
-    ```
-
----
-
-*Developed with ❤️ as part of the Strategic HR Intelligence Initative.*
+- Architecture: `docs/architecture/` (canonical architecture, model registry,
+  divergence audit, integration decisions, folder structure)
+- Security: `docs/security/`
+- Database: `docs/phase-4/`
+- Release/deployment: `docs/phase-6/` + `docs/deployment/`
+- Phase reports: `docs/phase-2` … `docs/phase-6`

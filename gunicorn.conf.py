@@ -1,7 +1,7 @@
 # Gunicorn production configuration for the Employee Salary Prediction API.
 #
 # Usage (behind a TLS-terminating reverse proxy):
-#   gunicorn -c gunicorn.conf.py app:app
+#   gunicorn -c gunicorn.conf.py wsgi:app
 #
 # Worker/memory notes (measured locally, Phase 4/6 baselines):
 #   - First model load per worker: ~3.7–4.1s (sklearn artifacts, ~tens of MB RSS).

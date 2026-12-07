@@ -36,7 +36,7 @@ ESPS_ENV=production \
 ESPS_DATABASE_URL='postgresql+psycopg://user:pass@host:5432/esps?sslmode=require' \
 ESPS_SECRET_KEY='<long random>' \
 ESPS_TRUSTED_PROXY=1 \
-gunicorn -c gunicorn.conf.py app:app
+gunicorn -c gunicorn.conf.py wsgi:app
 ```
 
 `gunicorn.conf.py` defaults (all env-overridable via `ESPS_GUNICORN_*`):
@@ -81,7 +81,7 @@ see CLOUDFLARE_RELEASE_CHECKLIST.md).
 
 ## Process management
 
-- **systemd** unit example: `gunicorn -c gunicorn.conf.py app:app`,
+- **systemd** unit example: `gunicorn -c gunicorn.conf.py wsgi:app`,
   `Restart=on-failure`, `EnvironmentFile=/etc/esps/env` (mode 0600, never in
   repo or image layer).
 - Docker (optional): `python:3.12-slim`, non-root user, `HEALTHCHECK` hitting
