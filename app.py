@@ -1465,7 +1465,9 @@ def _bounded_delete(conn, table, pk_col, where_sql, params):
     """DELETE bounded to `limit` rows via an IN-subquery — works on both
     SQLite and PostgreSQL (neither supports DELETE ... LIMIT portably)."""
     limit = params.pop("_limit")
-    sql = (f"DELETE FROM {table} WHERE {pk_col} IN "
+    # table/pk_col/where_sql are internal literals, never user input;
+    # all values are bound parameters (bandit B608 reviewed: false positive).
+    sql = (f"DELETE FROM {table} WHERE {pk_col} IN "  # nosec B608
            f"(SELECT {pk_col} FROM {table} WHERE {where_sql} LIMIT :_lim)")
     params["_lim"] = limit
     return conn.execute(text(sql), params).rowcount
@@ -1643,7 +1645,8 @@ def _validate_config():
             raise RuntimeError(
                 "ESPS_SECRET_KEY must be set in production: a random per-process "
                 "key breaks sessions across restarts/workers.")
-        if uri.startswith("sqlite") and "/tmp" in uri:
+        # substring check on a config URI string, not a temp path (B108: false positive)
+        if uri.startswith("sqlite") and "/tmp" in uri:  # nosec B108
             log.error("PRODUCTION WARNING: database is ephemeral SQLite at %s — "
                       "all state (jobs, sessions, audit) is lost on redeploy. "
                       "Set ESPS_DATABASE_URL to PostgreSQL.", uri)
