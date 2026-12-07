@@ -35,7 +35,7 @@ def free_port():
     s = socket.socket(); s.bind(("127.0.0.1", 0)); p = s.getsockname()[1]; s.close(); return p
 
 
-def wait_health(timeout=30):
+def wait_health(timeout=120):
     deadline = time.time() + timeout
     while time.time() < deadline:
         try:
@@ -70,14 +70,18 @@ def main():
         "ESPS_ADMIN_EMAIL": "admin@e2e.local",
         "PYTHONUNBUFFERED": "1",
     })
+    srv_log = open(tmpdir / "server.log", "w")
     server = subprocess.Popen(
         [sys.executable, "-c",
          "from app import app; app.run('127.0.0.1', %d, debug=False, use_reloader=False)" % PORT],
         cwd=str(ROOT), env=env,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        stdout=srv_log, stderr=subprocess.STDOUT)
     try:
         if not wait_health():
-            print("SERVER FAILED TO START"); return 2
+            print("SERVER FAILED TO START — last log lines:")
+            srv_log.flush()
+            print((tmpdir / "server.log").read_text()[-3000:])
+            return 2
         model = get_model()
         cats = model.get("categories") or {}
         dept = (cats.get("Department") or ["Engineering"])[0]

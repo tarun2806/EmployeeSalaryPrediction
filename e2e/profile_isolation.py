@@ -15,15 +15,18 @@ BASE = f"http://127.0.0.1:{PORT}"
 env = dict(os.environ); env.update({
     "ESPS_DB_PATH": "/tmp/esps_profiles.db", "ESPS_SECRET_KEY": "x",
     "ESPS_ADMIN_USER": "a", "ESPS_ADMIN_PASSWORD": "B12345678!", "ESPS_ADMIN_EMAIL": "a@b.c"})
+_log = open("/tmp/esps_profiles_server.log", "w")
 srv = subprocess.Popen([sys.executable, "-c",
     f"from app import app; app.run('127.0.0.1',{PORT},debug=False,use_reloader=False)"],
-    cwd=str(ROOT), env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    cwd=str(ROOT), env=env, stdout=_log, stderr=subprocess.STDOUT)
 
 def health():
-    for _ in range(40):
+    for _ in range(150):  # ~model warmup can take 30-60s on slow CI runners
         try:
             urllib.request.urlopen(BASE + "/api/health", timeout=2); return True
         except Exception: time.sleep(0.4)
+    _log.flush()
+    print("SERVER LOG:", open("/tmp/esps_profiles_server.log").read()[-2000:])
     return False
 
 def make_prediction(page):
