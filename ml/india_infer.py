@@ -1,8 +1,9 @@
 """Production inference for the India salary candidate model.
 
-Shares EXACT preprocessing logic with ml.india_pipeline (same FEATURE_COLS,
-same bucketing thresholds recomputed from the same clean dataset -> identical
-buckets). Predicts annual salary INR + validated p10/p90 range.
+Depends ONLY on ml.india_common (the shared preprocessing contract) — never on
+ml.india_pipeline (the trainer). Same FEATURE_COLS, same bucketing thresholds
+recomputed from the same clean dataset -> identical buckets. Predicts annual
+salary INR + validated p10/p90 range.
 """
 import json
 from pathlib import Path
@@ -11,14 +12,14 @@ import joblib
 import numpy as np
 import pandas as pd
 
-from ml import india_pipeline as ip
+from ml import india_common as ic
 
 BASE = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE / "models" / "india_candidate"
 # Inference reads the FROZEN artifact copy inside models/ (checksum-covered
 # by models/SHA256SUMS), not the mutable pipeline output in data/processed/.
 TAXONOMY_CSV = MODEL_DIR / "job_taxonomy.csv"
-CLEAN_CSV = ip.PROCESSED / "india_salary_clean.csv"  # audit/reference only
+CLEAN_CSV = ic.PROCESSED / "india_salary_clean.csv"  # audit/reference only
 
 _cache = {}
 
@@ -33,10 +34,10 @@ def _load():
     # alias -> canonical title map (normalised raw title -> canonical)
     alias_map = {}
     for _, r in tax.iterrows():
-        canon_norm = ip._norm_text(r["canonical_title"])
+        canon_norm = ic._norm_text(r["canonical_title"])
         alias_map[canon_norm] = r["canonical_title"]
         for a in (r.get("aliases") or []):
-            alias_map[ip._norm_text(a)] = r["canonical_title"]
+            alias_map[ic._norm_text(a)] = r["canonical_title"]
     # persisted preprocessing artifact (immutable; not recomputed from mutable CSVs)
     pre = json.loads((MODEL_DIR / "preprocess.json").read_text())
     cal_path = MODEL_DIR / "calibration.json"
@@ -55,12 +56,12 @@ def resolve_title(raw):
     """Map a user-supplied job title to a canonical supported title.
     Returns (canonical_title, info_dict, error_str)."""
     c = _load()
-    norm = ip._norm_text(str(raw or ""))
+    norm = ic._norm_text(str(raw or ""))
     canon = c["alias_map"].get(norm)
     if canon is None:
         # try contains-match on canonical titles only (no fuzzy guessing)
         for t in c["tax"]["canonical_title"]:
-            if norm and (norm in ip._norm_text(t) or ip._norm_text(t) in norm):
+            if norm and (norm in ic._norm_text(t) or ic._norm_text(t) in norm):
                 canon = t
                 break
     if canon is None:
@@ -71,7 +72,7 @@ def resolve_title(raw):
     return canon, info, None
 
 
-def supported_titles(min_obs=ip.MIN_TITLE_SUPPORT):
+def supported_titles(min_obs=ic.MIN_TITLE_SUPPORT):
     c = _load()
     t = c["tax"]
     return sorted(t.loc[t["supported"], "canonical_title"].tolist())
@@ -92,12 +93,11 @@ def predict_salary(job_title, experience_years=None, city=None, seniority=None,
                      "senior" if exp < 9 else "lead" if exp < 13 else "manager")
     else:
         seniority = str(seniority).strip().lower()
-        if seniority not in {"entry", "mid", "senior", "lead", "manager", "director", "executive", "intern", "unknown"}:
+        if seniority not in ic.SENIORITY_LEVELS:
             seniority = "mid"
     exp_band = ("0-1 yrs" if exp < 2 else "2-3 yrs" if exp < 4 else
                 "4-6 yrs" if exp < 7 else "7-10 yrs" if exp < 11 else "11-15 yrs" if exp < 16 else "16+ yrs")
-    exp_mid = {"0-1 yrs": 0.5, "2-3 yrs": 2.5, "4-6 yrs": 5.0,
-               "7-10 yrs": 8.5, "11-15 yrs": 13.0, "16+ yrs": 18.0}[exp_band]
+    exp_mid = ic.EXP_BAND_MID_YEARS[exp_band]
     city_b = str(city).strip().title() if city else ""
     city_bucket = city_b if city_b in c["top_cities"] else "Other"
     ind_b = str(industry).strip() if industry else "Unknown"
@@ -120,7 +120,7 @@ def predict_salary(job_title, experience_years=None, city=None, seniority=None,
     lo, hi = min(q10 - d, q50), max(q50, q90 + d)
     lo = max(lo, 0.0)
     obs = int(info.get("observations", 0))
-    support = ("high" if obs >= 50 else "medium" if obs >= ip.MIN_TITLE_SUPPORT else "low")
+    support = ("high" if obs >= 50 else "medium" if obs >= ic.MIN_TITLE_SUPPORT else "low")
     return {
         "salary_annual_inr": round(q50, -3),
         "salary_p10_inr": round(lo, -3),

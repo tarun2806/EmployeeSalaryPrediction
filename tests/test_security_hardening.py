@@ -129,7 +129,7 @@ def test_xlsx_zip_bomb_guard(client, monkeypatch):
     from openpyxl import Workbook
     bio = io.BytesIO()
     wb = Workbook(); wb.active.append(["a"]); wb.save(bio)
-    monkeypatch.setattr(appmod, "XLSX_MAX_UNCOMPRESSED", 10)
+    monkeypatch.setattr(appmod.bulk, "XLSX_MAX_UNCOMPRESSED", 10)
     assert _upload(client, bio.getvalue(), "bomb.xlsx").status_code == 413
 
 
@@ -166,7 +166,7 @@ def test_error_payload_includes_request_id(client):
 
 
 def test_rate_limit_returns_retry_after(client, monkeypatch):
-    monkeypatch.setattr(appmod, "PREDICT_RATE_LIMIT", 2)
+    monkeypatch.setattr(appmod.config, "PREDICT_RATE_LIMIT", 2)
     codes = []
     for _ in range(4):
         r = make_prediction(client, simulate=True)
@@ -211,7 +211,7 @@ def test_model_manifest_detects_tampering(tmp_path, monkeypatch):
     (fake / "a.pkl").write_bytes(b"original")
     (fake / "SHA256SUMS").write_text(
         "0" * 64 + "  a.pkl\n")
-    monkeypatch.setattr(appmod, "MODELS_PATH", fake)
+    monkeypatch.setattr(appmod.registry, "MODELS_PATH", fake)
     with pytest.raises(ValueError):
         appmod._verify_model_manifest()
 
@@ -220,7 +220,7 @@ def test_model_manifest_rejects_path_escape(tmp_path, monkeypatch):
     fake = tmp_path / "models"
     fake.mkdir()
     (fake / "SHA256SUMS").write_text("a" * 64 + "  ../outside.txt\n")
-    monkeypatch.setattr(appmod, "MODELS_PATH", fake)
+    monkeypatch.setattr(appmod.registry, "MODELS_PATH", fake)
     with pytest.raises(ValueError):
         appmod._verify_model_manifest()
 

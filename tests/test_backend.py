@@ -162,8 +162,9 @@ def test_get_temp_job_does_not_sweep_every_call(tmp_path, monkeypatch):
     app = _make_app(tmp_path, monkeypatch)
     calls = []
     import app.main as appmod
-    orig = appmod.run_cleanup
-    appmod.run_cleanup = lambda *a, **k: calls.append(1) or orig(*a, **k)
+    maint = appmod.maintenance
+    orig = maint.run_cleanup
+    maint.run_cleanup = lambda *a, **k: calls.append(1) or orig(*a, **k)
     try:
         with app.app_context():
             _get_temp_job("nonexistent-token-xx")
@@ -171,7 +172,7 @@ def test_get_temp_job_does_not_sweep_every_call(tmp_path, monkeypatch):
         # throttled: at most one sweep across rapid successive lookups
         assert len(calls) <= 1
     finally:
-        appmod.run_cleanup = orig
+        maint.run_cleanup = orig
 
 
 # ------------------------------------------------------------------ rate limits

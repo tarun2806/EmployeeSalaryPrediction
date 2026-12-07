@@ -9,15 +9,17 @@ Dataset A: data/raw/employee_attrition_data.csv
 """
 import hashlib
 import json
-import re
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-BASE = Path(__file__).resolve().parent.parent
+# Shared inference/training contract — single source of truth also used by
+# ml.india_infer (production). Imported (not redefined) so ip.X keeps working.
+from ml.india_common import (BASE, EXP_BAND_MID_YEARS, MIN_TITLE_SUPPORT,
+                             PROCESSED, SENIORITY_LEVELS, _norm_text)
+
 RAW = BASE / "data" / "raw"
-PROCESSED = BASE / "data" / "processed"
 RESULTS = BASE / "ml_results"
 INDIA_CSV = RAW / "india_salary_benchmarks_2026_sample.csv"
 LABOUR_CSV = RAW / "labour_bureau_wages.csv"
@@ -26,13 +28,8 @@ ATTRITION_CSV = RAW / "employee_attrition_data.csv"
 RANDOM_STATE = 42
 SALARY_CAP_INR = 8_000_000      # reject postings above this (documented, reviewable)
 SALARY_FLOOR_INR = 50_000       # below = almost certainly monthly or erroneous
-MIN_TITLE_SUPPORT = 5           # titles with fewer obs are "unsupported"
 TOP_CITIES = 40
 TOP_INDUSTRIES = 15
-EXP_BAND_MID_YEARS = {"0-1 yrs": 0.5, "2-3 yrs": 2.5, "4-6 yrs": 5.0,
-                      "7-10 yrs": 8.5, "11-15 yrs": 13.0, "16+ yrs": 18.0}
-SENIORITY_LEVELS = ["entry", "mid", "senior", "lead", "manager",
-                    "director", "executive", "intern", "unknown"]
 
 
 def sha256(path):
@@ -54,15 +51,6 @@ def load_labour(path=LABOUR_CSV):
 
 
 # ------------------------------------------------------------------ cleaning
-
-def _norm_text(s):
-    if not isinstance(s, str):
-        return ""
-    s = s.strip().lower()
-    s = re.sub(r"[^a-z0-9\s]", " ", s)
-    s = re.sub(r"\s+", " ", s)
-    return s
-
 
 def _title_case(s):
     if not isinstance(s, str) or not s.strip():

@@ -274,8 +274,8 @@ def test_predict_returns_finite_salary_and_period(client):
 
 def test_predict_rejects_non_finite_model_output(client, monkeypatch):
     """If the model ever emits NaN, the API must 500 — never serialize NaN."""
-    import app.main as appmod
-    monkeypatch.setattr(appmod, "_predict_row",
+    import app.prediction as predmod
+    monkeypatch.setattr(predmod, "_predict_row",
                         lambda X: (0.5, float("nan")))
     r = client.post("/api/predict", json={
         "Name": "T", "Age": 30, "Gender": "Male", "Department": "Engineering",
