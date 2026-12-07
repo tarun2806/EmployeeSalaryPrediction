@@ -1,7 +1,8 @@
 # CI/CD Architecture
 
 Three workflows under `.github/workflows/`, all with `permissions: contents: read`
-and triggers on `push`/`pull_request` to `main`/`master`. **No workflow deploys
+and triggers on every `push` and on `pull_request` (all branches — feature
+branches get CI validation before any merge decision). **No workflow deploys
 or publishes anything** — release remains a manual, approved step.
 
 ## Workflow map

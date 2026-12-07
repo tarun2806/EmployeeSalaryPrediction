@@ -10,7 +10,7 @@
 
 ## Triggers
 
-- `push` to `main`/`master`
+- `push` to **any branch** (feature branches get CI before PR/merge)
 - `pull_request` (all branches)
 
 ## Required secrets
