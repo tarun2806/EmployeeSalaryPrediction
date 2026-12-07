@@ -80,3 +80,52 @@ API returns `503 MODELS_UNAVAILABLE` (fail closed, no partial model load).
   two-level chain. Manifest format versioning is implicit (line format);
   bump by regenerating with a `# manifest-version: 2` header if the format
   ever changes.
+
+## Key custody, backup & rotation (required owner procedure)
+
+Current state: private key at `~/.esps-release-keys/release.key` on the
+release machine only. It is **not** in the repo, image, CI, or any deployed
+environment — but single-machine storage is not sufficient for production.
+
+### Custody
+
+1. Move `release.key` into the team's secret manager (e.g. GitHub Secret,
+   Vault, cloud KMS, or an encrypted offline backup). Grant read access to
+   release engineers only.
+2. Delete the plaintext copy from `~/.esps-release-keys/` after verifying
+   the secret-manager copy (e.g. `openssl pkey -in <copy> -pubout` matches
+   `models/release.pub`).
+3. Never paste the key into chat, tickets, CI logs, or commits. The signing
+   command reads it from a file path — pass the secret-manager-mounted path.
+
+### Backup
+
+- Keep **two** encrypted copies in separate locations (secret manager +
+  offline/encrypted volume). Losing the only copy means all future releases
+  require a new keypair — old signatures stay verifiable only while their
+  `release.pub` is archived (git history preserves it, but operationally
+  archive pubkeys per release).
+
+### Rotation
+
+Rotate on compromise suspicion, engineer-offboarding of the sole key
+custodian, or annually:
+
+```bash
+# 1. new keypair (new release.pub)
+python ml/artifact_signing.py keygen --key release-v2.key --pub release-v2.pub
+# 2. re-sign CURRENT manifest with new key
+python ml/artifact_signing.py sign --manifest models/SHA256SUMS --key release-v2.key
+# 3. commit release-v2.pub as models/release.pub (replace) + new SHA256SUMS.sig
+#    — keep old release.pub archived (e.g. models/keys/release-v1.pub) so
+#    previously signed bundles remain verifiable
+# 4. app/CI verify against whichever pub is committed — bundles signed
+#    with the old key need the old pub to verify (document per-release)
+```
+
+### Git commit signing (separate concern)
+
+GitHub reports commits as unsigned — that is commit attribution, unrelated
+to model-artifact signing. Optional hardening: enable SSH/GPG commit
+signing for release commits (`git config commit.gpgsign true` + GitHub
+registered key). Not required for artifact integrity.
