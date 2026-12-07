@@ -47,9 +47,19 @@ def wait_health(timeout=120):
     return False
 
 
-def get_model():
-    with urllib.request.urlopen(BASE + "/api/model", timeout=5) as r:
-        return json.loads(r.read())
+def get_model(timeout=180):
+    """/api/model triggers one-time model warmup (joblib+sklearn, seconds on
+    fast machines, can exceed a minute on shared CI runners). Retry patiently."""
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(BASE + "/api/model", timeout=10) as r:
+                return json.loads(r.read())
+        except Exception as e:
+            last = e
+            time.sleep(1.0)
+    raise last
 
 
 def shot(page, name):
