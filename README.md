@@ -96,3 +96,6 @@ docs/          salary, ml, backend, frontend, release, security/,
 - Release/deployment: `docs/release/` + `docs/deployment/`
 - Subject docs: `docs/salary/` (correctness rules), `docs/ml/` (model reliability),
   `docs/backend/` (DB/API infra), `docs/frontend/` (UX), `docs/release/` (CI/CD, deploy, ops)
+- **Complete reference + interview prep:** `docs/DOCUMENTATION_INDEX.md` —
+  `docs/project-explanation/` (15 source-verified docs) and
+  `docs/interview-preparation/` (12 Q&A docs, 100+ questions)
