@@ -36,7 +36,7 @@ privacy-preserving browser-local history.
 Switch with `ESPS_MODEL_VERSION` or the registry `active` field. Every
 artifact is covered by `models/SHA256SUMS` (fail-closed verification;
 optional Ed25519 detached signature — see
-`docs/phase-6/MODEL_ARTIFACT_SIGNING.md`).
+`docs/release/MODEL_ARTIFACT_SIGNING.md`).
 
 ## Tech stack
 
@@ -59,11 +59,11 @@ optional Ed25519 detached signature — see
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 cp .env.example .env          # fill in secrets
-python app.py                 # dev server on 127.0.0.1:5000
-python app.py sweep           # one-shot bounded cleanup (scheduler target)
+python -m app                 # dev server on 127.0.0.1:5000
+python -m app sweep           # one-shot bounded cleanup (scheduler target)
 ```
 
-Production: see `docs/phase-6/PRODUCTION_DEPLOYMENT_GUIDE.md` — persistent
+Production: see `docs/release/PRODUCTION_DEPLOYMENT_GUIDE.md` — persistent
 WSGI host (gunicorn) + PostgreSQL is the recommended target; `vercel.json`
 exists for serverless/demo deployments with documented limitations
 (ephemeral `/tmp` SQLite, per-instance model warmup). The live demo link
@@ -73,7 +73,7 @@ guaranteed by this repository.
 ## Repository layout
 
 ```
-app.py wsgi.py gunicorn.conf.py alembic.ini
+app/main.py wsgi.py gunicorn.conf.py alembic.ini
 ml/            training, evaluation, inference, pipelines, signing
 models/        versioned artifacts + registry.json + SHA256SUMS
 migrations/    Alembic revisions (head: 0003_window_end)
@@ -82,7 +82,8 @@ templates/ static/   Jinja UI + vanilla JS/CSS/assets
 tests/         pytest suite (232)
 e2e/           Playwright suites + pg_compat + benchmarks
 scripts/       verify_artifacts.py
-docs/          phase-2..6 reports, security/, architecture/, deployment/
+docs/          salary, ml, backend, frontend, release, security/,
+             architecture/, deployment/
 .github/       CI/CD workflows
 ```
 
@@ -91,6 +92,7 @@ docs/          phase-2..6 reports, security/, architecture/, deployment/
 - Architecture: `docs/architecture/` (canonical architecture, model registry,
   divergence audit, integration decisions, folder structure)
 - Security: `docs/security/`
-- Database: `docs/phase-4/`
-- Release/deployment: `docs/phase-6/` + `docs/deployment/`
-- Phase reports: `docs/phase-2` … `docs/phase-6`
+- Database: `docs/backend/`
+- Release/deployment: `docs/release/` + `docs/deployment/`
+- Subject docs: `docs/salary/` (correctness rules), `docs/ml/` (model reliability),
+  `docs/backend/` (DB/API infra), `docs/frontend/` (UX), `docs/release/` (CI/CD, deploy, ops)

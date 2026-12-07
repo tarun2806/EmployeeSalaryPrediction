@@ -27,7 +27,7 @@ jobs:
         run: python -m playwright install --with-deps chromium
 
       - name: Run E2E suite (spawns own app instance)
-        run: python e2e/run_phase5.py
+        run: python e2e/run_e2e.py
 
       - name: Two-profile IndexedDB isolation
         run: python e2e/profile_isolation.py

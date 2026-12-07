@@ -11,7 +11,7 @@ Generated from actual test runs on 2026-12-06 against the current working tree.
 | `tests/test_history_rbac.py` | 7 | stateless predict, no PII persisted, `/api/history` gone, analytics zero, no job listing, DOM safety, IndexedDB module |
 | `tests/test_admin_auth.py` | 12 | admin login/logout/session expiry/idle, RBAC, org isolation, CSRF, lockout |
 | `tests/test_bulkplan.py` | ~10 | template, validate, process→token flow, scenario, budget warning, CSV/XLSX export, formula injection |
-| `tests/test_predict.py`, `test_bulk.py`, `test_models.py`, `test_phase2.py`, `test_india_infer.py`, `test_india_pipeline.py` | remainder | functional regression incl. India model path |
+| `tests/test_predict.py`, `test_bulk.py`, `test_models.py`, `test_model_versions.py`, `test_india_infer.py`, `test_india_pipeline.py` | remainder | functional regression incl. India model path |
 
 ## Latest full-suite result
 
@@ -19,7 +19,7 @@ Generated from actual test runs on 2026-12-06 against the current working tree.
 
 ## Static & dependency checks (executed)
 
-- `bandit -r app.py ml/ -ll -q` → **0 medium+ findings** (1 low B108
+- `bandit -r app/main.py ml/ -ll -q` → **0 medium+ findings** (1 low B108
   suppressed with justification: Vercel ephemeral `/tmp`).
 - `pip-audit -r requirements.txt` → **No known vulnerabilities found**
   (pip-audit 2.10.1, 2026-12-06).

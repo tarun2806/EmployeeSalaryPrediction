@@ -37,7 +37,7 @@ def dataset_audit():
     synth = ds.load_synthetic()
     sal = synth["Salary"].astype(float)
     out["synthetic_attrition"] = {
-        "file": "data/employee_attrition_data.csv",
+        "file": "data/raw/employee_attrition_data.csv",
         "fingerprint_sha256": ds.file_fingerprint(ds.SYNTHETIC_CSV),
         "rows": int(len(synth)), "columns": int(synth.shape[1]),
         "duplicate_rows": int(synth.duplicated().sum()),
@@ -61,7 +61,7 @@ def dataset_audit():
     ibm = ds.ibm_to_app_schema(ibm_raw)
     inc = ibm_raw["MonthlyIncome"].astype(float)
     out["ibm_hr"] = {
-        "file": "data/ibm_hr_attrition.csv",
+        "file": "data/raw/ibm_hr_attrition.csv",
         "fingerprint_sha256": ds.file_fingerprint(ds.IBM_CSV),
         "rows": int(len(ibm_raw)), "columns": int(ibm_raw.shape[1]),
         "duplicate_rows": int(ibm_raw.duplicated().sum()),

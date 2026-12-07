@@ -39,7 +39,7 @@ jobs:
         run: pip install "bandit>=1.8,<2"
 
       - name: Static analysis (medium+ severity)
-        run: bandit -r app.py ml/ -ll -q
+        run: bandit -r app/ ml/ scripts/ -ll -q
 
   dependency-audit:
     runs-on: ubuntu-latest

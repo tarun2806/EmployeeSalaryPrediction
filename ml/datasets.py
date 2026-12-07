@@ -2,7 +2,7 @@
 
 Two dataset categories:
   A) SYNTHETIC — employee_attrition_data.csv (demonstration baseline, generated data)
-  B) IBM_HR   — data/ibm_hr_attrition.csv (IBM Watson Analytics sample data;
+  B) IBM_HR   — data/raw/ibm_hr_attrition.csv (IBM Watson Analytics sample data;
      fictional data created by IBM data scientists for a demo, publicly mirrored.
      NOT real employee records.)
 """
@@ -15,8 +15,8 @@ import pandas as pd
 
 BASE = __import__("pathlib").Path(__file__).resolve().parent.parent
 
-SYNTHETIC_CSV = BASE / "data" / "employee_attrition_data.csv"
-IBM_CSV = BASE / "data" / "ibm_hr_attrition.csv"
+SYNTHETIC_CSV = BASE / "data" / "raw" / "employee_attrition_data.csv"
+IBM_CSV = BASE / "data" / "raw" / "ibm_hr_attrition.csv"
 
 # Columns the demo app consumes (Dataset A contract)
 SYNTHETIC_FEATURES = [

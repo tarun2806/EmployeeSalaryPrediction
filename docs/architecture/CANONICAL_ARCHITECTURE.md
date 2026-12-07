@@ -10,15 +10,15 @@ supported registry version.
 ## Request path
 
 ```
-browser (templates/index.html + static/script.js, static/history.js)
-  → Flask app (app.py, create_app() factory; wsgi.py exposes app for gunicorn)
+browser (templates/index.html + static/app.js, static/history.js)
+  → Flask app (app/main.py, create_app() factory; wsgi.py exposes app for gunicorn)
       → security middleware: security headers, CORS allowlist, ProxyFix
         (only when ESPS_TRUSTED_PROXY=1), per-subject DB rate limiting
       → public APIs: /api/predict, /api/model, /api/bulk/* (token-gated
         ephemeral jobs), /api/health, /api/ready
       → admin APIs: /api/auth/*, /api/admin/*, /api/org/*, /api/audit/*
         (session + RBAC + CSRF)
-      → DB: SQLAlchemy (db_models.py) — SQLite dev / PostgreSQL prod;
+      → DB: SQLAlchemy (app/db_models.py) — SQLite dev / PostgreSQL prod;
         Alembic migrations head 0003_window_end
       → ML: models/registry.json → active version → ml/india_infer.py
         (india_salary kind) or joblib artifacts + le/scalers (standard kind)
@@ -30,20 +30,20 @@ browser (templates/index.html + static/script.js, static/history.js)
 
 | Layer | Location | Responsibility |
 |---|---|---|
-| HTTP/API | `app.py` | routes, validation, rate limits, bulk pipeline, exports, admin |
+| HTTP/API | `app/main.py` | routes, validation, rate limits, bulk pipeline, exports, admin |
 | WSGI | `wsgi.py` | `from app import app` — stable server entry point |
 | Server config | `gunicorn.conf.py` | workers/preload/timeouts sized from benchmarks |
-| Data model | `db_models.py` | organizations, users, memberships, sessions, audit_events, bulk_jobs, rate_limits |
+| Data model | `app/db_models.py` | organizations, users, memberships, sessions, audit_events, bulk_jobs, rate_limits |
 | Migrations | `migrations/` + `alembic.ini` | schema evolution; upgrade at boot + `alembic` CLI |
-| Money/period | `salary_utils.py` | Decimal validation, monthly↔annual, currency/unit metadata |
+| Money/period | `app/salary_utils.py` | Decimal validation, monthly↔annual, currency/unit metadata |
 | ML training | `ml/train_eval.py`, `ml/india_pipeline.py`, `ml/synthetic_generator.py`, `ml/datasets.py` | offline pipelines → versioned artifacts |
 | ML inference | `ml/india_infer.py` + joblib artifacts | quantile salary + attrition risk per active version |
 | ML audit | `ml/phase3_audit.py` | dataset/leakage/comparison/interval evidence → `ml_results/` |
 | Signing | `ml/artifact_signing.py`, `scripts/verify_artifacts.py` | Ed25519 sign/verify, CI checksum gate |
-| Frontend | `templates/index.html`, `static/script.js`, `static/history.js` | vanilla JS SPA-ish tabs; IndexedDB history |
+| Frontend | `templates/index.html`, `static/app.js`, `static/history.js` | vanilla JS SPA-ish tabs; IndexedDB history |
 | Tests | `tests/` (pytest), `e2e/` (Playwright, pg_compat, bench) | all suites green |
 | CI | `.github/workflows/` | ci, e2e, security — least privilege, no deploys |
-| Docs | `docs/` | phase reports, security, architecture, deployment |
+| Docs | `docs/` | subject reports (salary/ml/backend/frontend/release), security, architecture, deployment |
 
 ## Key invariants
 

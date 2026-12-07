@@ -14,7 +14,7 @@ only. Uploaded rows are never used for model training and never appear in
 logs, audit details, or API responses beyond the originating token holder's
 job view.
 
-## Limits (constants in `app.py`)
+## Limits (constants in `app/main.py`)
 
 | Control | Value | Rejection |
 |---|---|---|

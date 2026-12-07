@@ -29,7 +29,7 @@ remains supported inside our registry (`india-salary` version entry).
 ### `ed43b3d` — feat(ui): model overview page, light neon theme — REJECT (superseded)
 
 Rewrote `templates/index.html` (−254/+), `static/script.js`, added 4 lines
-to `app.py`. Built on the India-only single-model backend and pre-Phase-5
+to `app/main.py`. Built on the India-only single-model backend and pre-Phase-5
 frontend. Phase 5 already delivered model-info transparency, responsive
 layout (verified 320–1920 px), accessibility, and E2E coverage on the
 multi-model frontend. Porting would regress a11y/responsive work and break
@@ -37,7 +37,7 @@ against the registry-driven `/api/model` payload.
 
 ### `8488c94` — refactor: remove demo/legacy code paths — REJECT
 
-Removed ~418 lines of `app.py` (legacy/v2 feature fields, categories,
+Removed ~418 lines of `app/main.py` (legacy/v2 feature fields, categories,
 encoders, SHAP path, standard bulk pipeline), deleted
 `ml/synthetic_generator.py`, `data/synthetic/*`, `data/raw/
 employee_attrition_data.csv`, shap from requirements, `.env.example` entries.
@@ -46,7 +46,7 @@ India-only `MODEL_UNSUPPORTED` fallbacks added.
 **Why rejected:** removes the multi-model inference contract, synthetic
 dataset generator used by `ml/` reproducibility, and SHAP explanations for
 the attrition model — all required by the canonical architecture. Shap is
-still a live dependency here (`app.py:_shap_explanation`).
+still a live dependency here (`app/main.py:_shap_explanation`).
 
 ### `0b88048` — fix(ui): viewport height + predict context cards — REJECT (superseded)
 

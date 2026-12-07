@@ -2,7 +2,7 @@
 
 ## Local / code-level (accepted, documented)
 
-- **`app.py` is a ~2,600-line monolith** — deliberate: splitting risked
+- **`app/main.py` is a ~2,600-line monolith** — deliberate: splitting risked
   regressions for cosmetic gain; `wsgi.py` provides the stable entry point.
 - **In-process metrics reset** per worker/restart — smoke signals only;
   persistent monitoring is an external setup item.

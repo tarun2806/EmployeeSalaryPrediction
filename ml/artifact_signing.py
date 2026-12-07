@@ -7,7 +7,7 @@ can be cryptographically bound to a release key without embedding private
 key material anywhere.
 
 Key handling rules (enforced by procedure, documented in
- docs/phase-6/MODEL_ARTIFACT_SIGNING.md):
+ docs/release/MODEL_ARTIFACT_SIGNING.md):
   - release.key (private) lives ONLY in the release engineer's secret store /
     CI secret — NEVER in the repo, image, or app runtime.
   - release.pub (public) MAY be committed to models/ for verification.

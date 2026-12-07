@@ -151,7 +151,7 @@ reset_db("esps_legacy")
 uri = f"{PG}/esps_legacy"
 os.environ["ESPS_DATABASE_URL"] = uri
 import sqlalchemy as sa
-from db_models import db as model_db
+from app.db_models import db as model_db
 eng = sa.create_engine(uri)
 model_db.metadata.create_all(eng)  # tables WITHOUT alembic_version → legacy path
 # Simulate a true pre-rename legacy schema: current models create window_end,

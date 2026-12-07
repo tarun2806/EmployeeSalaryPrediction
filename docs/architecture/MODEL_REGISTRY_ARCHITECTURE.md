@@ -35,7 +35,7 @@ versions exist and which is active.
   `503 MODELS_UNAVAILABLE` (fail closed, no partial load).
 - Optional detached Ed25519 signature (`SHA256SUMS.sig` + `release.pub`)
   verified first when present; incomplete bundles fail closed.
-  See `docs/phase-6/MODEL_ARTIFACT_SIGNING.md`.
+  See `docs/release/MODEL_ARTIFACT_SIGNING.md`.
 - CI runs `scripts/verify_artifacts.py models` (same checks, no app import).
 
 ## Versioning rules

@@ -43,7 +43,7 @@ def test_bulk_process_leaves_no_public_listing(client, app):
 
 
 def test_frontend_safe_dom():
-    src = open("static/script.js").read()
+    src = open("static/app.js").read()
     assert "${row.name}" not in src
     for line in src.splitlines():
         if "innerHTML" in line:

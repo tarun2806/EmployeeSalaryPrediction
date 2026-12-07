@@ -34,7 +34,7 @@ the audit doc enumerates every rejected commit and reason.
 
 - India-only model purge (all legacy/v2 artifacts, datasets, ml trainers,
   ~10 test files) — violates multi-model canonical requirement.
-- Legacy/demo code-path removal in `app.py` — removes required inference
+- Legacy/demo code-path removal in `app/main.py` — removes required inference
   contract, SHAP path, synthetic data generator.
 - Three UI commits — superseded by the Phase 5 frontend rewrite (verified
   by responsive/a11y E2E at 7 viewports).

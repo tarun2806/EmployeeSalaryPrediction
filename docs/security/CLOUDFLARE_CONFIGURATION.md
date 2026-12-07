@@ -6,7 +6,7 @@ Verify current state in the Cloudflare dashboard before applying anything.
 ## Architecture assumption
 
 ```
-visitor → Cloudflare (proxy, orange cloud) → Vercel → Flask app (app.py)
+visitor → Cloudflare (proxy, orange cloud) → Vercel → Flask app (app/main.py)
 ```
 
 If the app is served directly by Vercel without Cloudflare, sections marked

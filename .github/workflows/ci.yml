@@ -24,7 +24,7 @@ jobs:
           pip install -r requirements-dev.txt
 
       - name: Import / syntax check
-        run: python -c "import app, db_models, salary_utils; import ml.india_infer, ml.india_pipeline"
+        run: python -c "import app, app.db_models, app.salary_utils; import ml.india_infer, ml.india_pipeline"
 
       - name: Model artifact integrity
         run: python scripts/verify_artifacts.py models

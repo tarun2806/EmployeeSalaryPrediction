@@ -7,7 +7,7 @@ import zipfile
 
 import pytest
 
-import app as appmod
+import app.main as appmod
 from conftest import VALID_PAYLOAD, make_prediction
 
 HDR = ("Employee_ID,Employee_Name,Department,Job_Title,Age,Years_Experience,"
@@ -190,7 +190,7 @@ def test_xff_cannot_spoof_rate_limit_bucket(client, monkeypatch):
 
 def test_sensitive_files_not_served(client):
     for path in ["/models/registry.json", "/models/sal_model.pkl",
-                 "/history.db", "/.env", "/data/ibm_hr_attrition.csv",
+                 "/history.db", "/.env", "/data/raw/ibm_hr_attrition.csv",
                  "/ml_results/metrics_ibm.json", "/app.py", "/../app.py",
                  "/static/../app.py"]:
         r = client.get(path)

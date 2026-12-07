@@ -3,7 +3,7 @@ import io
 
 import pytest
 
-import salary_utils as su
+from app import salary_utils as su
 from app import _scenario_calc, _bulk_summary, _dept_stats
 
 

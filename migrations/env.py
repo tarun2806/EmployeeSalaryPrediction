@@ -1,4 +1,4 @@
-"""Alembic environment. Imports db_models only — never app.py — so migrations
+"""Alembic environment. Imports app.db_models only — never the Flask app — so migrations
 can run without creating the Flask application."""
 import os
 import sys
@@ -10,7 +10,7 @@ from sqlalchemy import create_engine, pool
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from db_models import db, database_uri  # noqa: E402
+from app.db_models import db, database_uri  # noqa: E402
 
 config = context.config
 if config.config_file_name is not None:
