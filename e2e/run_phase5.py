@@ -266,11 +266,12 @@ def run_tests(model, dept, title, gender, tmpdir):
             page2.locator("#predictForm button[type=submit]").click()
             expect(page2.locator("#salText")).not_to_have_text("—", timeout=30000)
             page2.locator('.nav-item[data-tab="history"]').click()
+            # count() does not auto-wait — wait for async history render first
+            expect(page2.locator("#historyBody tr").first).to_be_visible(timeout=15000)
             n0 = page2.locator("#historyBody tr").count()
             page2.locator("#historyBody tr").first.locator("button", has_text="Delete").click()
-            page2.wait_for_timeout(500)
-            n1 = page2.locator("#historyBody tr").count()
-            assert n1 == n0 - 1 or n0 == 1, f"{n0}->{n1}"
+            # delete is async (IDB + re-render); poll until row count drops
+            expect(page2.locator("#historyBody tr")).to_have_count(n0 - 1, timeout=15000)
             page2.close()
             record("history delete individual", True)
         except Exception as e:
