@@ -98,7 +98,7 @@ def main():
     v.set_defaults(fn=cmd_verify)
     a = p.parse_args()
     if a.cmd == "sign" and a.sig is None:
-        a.sig = str(Path(a.manifest) + ".sig")
+        a.sig = str(a.manifest) + ".sig"
     return a.fn(a)
 
 

@@ -17,7 +17,7 @@ Status key: ✅ done locally · ⏳ pending external/approval · ❌ not done
 
 - [x] ✅ `ci.yml`, `e2e.yml`, `security.yml` — least-privilege, no deploy jobs
 - [x] ✅ Postgres service job, Playwright job, artifact-integrity job
-- [ ] ⏳ First CI run on GitHub (requires push — awaiting approval)
+- [x] ✅ First CI runs on GitHub — `ci`, `security`, `e2e` all **green** on main `69add84`; docs-only follow-up `0dac35d` reruns pending observation
 - [ ] ⏳ SHA-pin third-party action (`gitleaks-action`) before release
 - [ ] ⏳ Branch protection rules configured (account-owner action)
 
@@ -44,8 +44,8 @@ Status key: ✅ done locally · ⏳ pending external/approval · ❌ not done
 
 - [x] ✅ Manifest verification enforced at load + CI
 - [x] ✅ Signing/verification tooling implemented + tested (opt-in)
-- [ ] ⏳ Generate release keypair, sign first bundle (account-owner secret)
-- [ ] ⏳ Commit `release.pub` + `SHA256SUMS.sig` with release
+- [x] ✅ Release keypair generated (private key kept outside repo at `~/.esps-release-keys/`); manifest signed; `release.pub` + `SHA256SUMS.sig` committed — signature gate ACTIVE
+- [ ] ⏳ Owner: move private key into secret manager / restrict access
 
 ## Security / network
 
@@ -58,9 +58,10 @@ Status key: ✅ done locally · ⏳ pending external/approval · ❌ not done
 - [x] ✅ Working tree audited; secrets/local DBs/artifacts classified
 - [x] ✅ `.gitignore` covers `.env`, `*.db`, `instance/`, `.venv/`, caches
 - [x] ✅ Proposed commit plan delivered (see final report §L)
-- [ ] ⏳ Commits + push — **awaiting explicit owner approval**
+- [x] ✅ Committed and pushed — canonical multi-model main at `0dac35d` (fast-forward, no force); feature branch preserved
 
 ## Explicit non-actions (per constraints)
 
-- No commit, no push, no deploy, no DNS/Cloudflare changes, no paid
-  resources, no external accounts, no production secrets handled.
+- No deploy, no DNS/Cloudflare changes, no paid resources, no external
+  accounts, no production secrets handled. (Commit+push to main were
+  explicitly authorized and completed — see POST_PUSH_VERIFICATION.md.)

@@ -17,9 +17,9 @@ external configuration, not code defects.
 5. **Monitoring** — wire `/api/ready` + `/api/health` to an uptime checker;
    ship JSON logs somewhere; configure alerts per MONITORING_AND_ALERTING.md.
 6. **Cleanup scheduler** — install cron/systemd timer for `app.py sweep`.
-7. **Model signing** — generate Ed25519 release keypair (private key →
-   owner's secret store), sign first bundle, commit `release.pub` +
-   `SHA256SUMS.sig`.
+7. **Model signing** — DONE post-integration: keypair generated, manifest
+   signed, `release.pub`+`SHA256SUMS.sig` committed. Remaining: move private
+   key (`~/.esps-release-keys/release.key`) into owner's secret manager.
 
 ## Manual account-owner actions
 

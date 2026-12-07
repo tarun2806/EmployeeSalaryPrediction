@@ -6,10 +6,11 @@
   scalers, encoders, `registry.json`, `legacy_meta.json`, India candidate
   files). Verified at every `load_all()` and in CI via
   `scripts/verify_artifacts.py`.
-- The manifest is currently **unsigned**. Tamper-evidence exists (checksum
-  mismatch fails closed) but a tamperer who can rewrite both artifact AND
-  manifest is not cryptographically prevented.
-- Detached-signature **verification support is implemented and tested**
+- The manifest is now **signed** (Ed25519, `models/SHA256SUMS.sig` +
+  `models/release.pub`, committed). The private key lives OUTSIDE the repo
+  at `~/.esps-release-keys/release.key` on the release machine — it must be
+  moved to the owner's secret manager and never committed or deployed.
+- Detached-signature **verification is implemented, tested, and ACTIVE**
   (`ml/artifact_signing.py`, Ed25519 via `openssl`, no new Python deps).
   It activates automatically **only when** `models/SHA256SUMS.sig` and
   `models/release.pub` both exist — absence = unsigned bundle (checksum
@@ -64,9 +65,12 @@ API returns `503 MODELS_UNAVAILABLE` (fail closed, no partial model load).
 
 ## Limitations / honest gaps
 
-- No release key has been generated yet — signing is **prepared, not active**.
-  Generating the keypair and signing the first release bundle is an
-  account-owner action (private key must be stored in their secret manager).
+- ~~No release key~~ — RESOLVED post-integration: keypair generated on the
+  release machine; `release.pub` + `SHA256SUMS.sig` committed. **Action for
+  owner:** move `~/.esps-release-keys/release.key` into a secret manager and
+  restrict file permissions; losing it means future releases need a NEW
+  keypair + re-signed manifest (old signatures remain verifiable only with
+  the old pubkey, so archive `release.pub` per release).
 - `verify_artifacts.py` verifies signature only when sig+pub are present —
   same opt-in semantics as the app (unsigned bundles still pass checksum
   verification; documented, not silently "signed").

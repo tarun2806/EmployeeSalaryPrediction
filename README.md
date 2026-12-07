@@ -1,6 +1,11 @@
 # Employee Salary Prediction System
 
-**[🚀 Live Demo](https://employeesalaryprediction-delta.vercel.app/)** (India-model deployment — see Deployment notes)
+**[🚀 Live Demo](https://employeesalaryprediction-delta.vercel.app/)** — a
+separate Vercel deployment of this project pinned to the `india-salary`
+model. Note: this repo's registry default is `v2-ibm`; the demo's model is
+determined by *its* deployment env (`ESPS_MODEL_VERSION`), not by this
+repository's `registry.json`. The demo's uptime/config is owned and
+operated outside this repo and is not independently verified here.
 
 A multi-model HR decision-support web app: individual salary benchmarks,
 company-wide **bulk salary planning**, and **increment-scenario** modelling —
@@ -61,7 +66,9 @@ python app.py sweep           # one-shot bounded cleanup (scheduler target)
 Production: see `docs/phase-6/PRODUCTION_DEPLOYMENT_GUIDE.md` — persistent
 WSGI host (gunicorn) + PostgreSQL is the recommended target; `vercel.json`
 exists for serverless/demo deployments with documented limitations
-(ephemeral `/tmp` SQLite, per-instance model warmup).
+(ephemeral `/tmp` SQLite, per-instance model warmup). The live demo link
+above points at such a serverless deployment — its availability is not
+guaranteed by this repository.
 
 ## Repository layout
 
